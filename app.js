@@ -188,7 +188,7 @@
         }
       }
 
-      var shown = real.length ? real : samples;
+      var shown = real;
       if (listEl) {
         listEl.innerHTML = shown.map(miniCard).join('');
         if (emptyEl) emptyEl.hidden = real.length > 0;
@@ -211,6 +211,8 @@
         chipsEl.hidden = chips.length === 0;
       }
 
+      var colsEl = document.getElementById('cols');
+      if (colsEl) colsEl.classList.toggle('is-empty', shown.length === 0);
       var gridEl = document.getElementById('grid');
       var gridEmpty = document.getElementById('grid-empty');
       if (gridEl) {
