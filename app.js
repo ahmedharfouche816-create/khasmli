@@ -43,31 +43,50 @@
     return bits.join(' · ');
   }
 
-  function cardHTML(c, meta) {
-    var sample = !!c.sample;
-    var cls = 'code-card' + (sample ? ' sample' : '');
-    var badge = sample ? '<span class="badge">مثال</span>' : '';
-    var codeBtn = sample
-      ? '<span class="code-btn is-sample">كود تجريبي</span>'
-      : '<button class="code-btn" type="button" data-code="' + esc(c.code) + '">' + esc(c.code) + '</button>';
-    return '' +
-      '<article class="' + cls + '">' +
-        '<div class="code-val">' + esc(c.discount || '') + '</div>' +
-        '<div class="code-body">' +
-          '<h3>' + esc(c.title || '') + badge + '</h3>' +
-          (condLine(c) ? '<p class="code-cond">' + condLine(c) + '</p>' : '') +
-        '</div>' +
-        '<div class="code-act">' + codeBtn +
-          '<a class="go" href="' + esc(outbound(c, meta)) + '" target="_blank" rel="nofollow sponsored noopener">اذهب للمتجر</a>' +
-        '</div>' +
-      '</article>';
+  var MARK = '<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">' +
+    '<path d="M13 17h22l-2 20H15z" fill="none" stroke="#cfcabf" stroke-width="2.4" stroke-linejoin="round"/>' +
+    '<path d="M19 17v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#cfcabf" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+  function miniCard(c) {
+    var note = [];
+    if (c.min_spend) note.push(esc(c.min_spend));
+    if (c.expires) note.push('ينتهي ' + fmtDate(c.expires));
+    var right = c.sample ? '<span class="mini-code" style="color:#8a6100;background:#fff8ea;border-color:#f0dcae">مثال</span>'
+                         : '<span class="mini-code">' + esc(c.code) + '</span>';
+    return '<div class="mini-card">' +
+      '<div class="mini-val">' + esc(c.discount || '—') + '</div>' +
+      '<div class="mini-body"><b>' + esc(c.title || '') + '</b>' +
+      (note.length ? '<span>' + note.join(' · ') + '</span>' : '') + '</div>' +
+      right + '</div>';
   }
 
-  function copy(text, btn) {
+  function productCard(c, meta) {
+    var sample = !!c.sample;
+    var badge = '<span class="pbadge' + (sample ? ' is-sample' : '') + '">' + esc(c.discount || '') + '</span>';
+    var media = '<div class="pcard-media">' + badge +
+      (c.image ? '<img src="' + esc(c.image) + '" alt="" loading="lazy">' : MARK) + '</div>';
+    var note = [];
+    if (c.min_spend) note.push(esc(c.min_spend));
+    if (c.expires) note.push('ينتهي ' + fmtDate(c.expires));
+    var row = sample
+      ? '<div class="crow is-sample"><span class="cnote">بدون كود — مثال توضيحي</span></div>'
+      : '<div class="crow"><code>' + esc(c.code) + '</code><span class="cnote">كود</span></div>';
+    var cta = sample
+      ? '<span class="cta is-off">مثال</span>'
+      : '<a class="cta" href="' + esc(outbound(c, meta)) + '" target="_blank" rel="nofollow sponsored noopener" data-code="' + esc(c.code) + '">فعّل الكود واشتري</a>';
+    return '<article class="pcard">' + media +
+      '<div class="pcard-body">' +
+        '<h3>' + esc(c.title || '') + '</h3>' +
+        (note.length ? '<p class="pcard-note">' + note.join(' · ') + '</p>' : '') +
+        row + cta +
+      '</div></article>';
+  }
+
+  function copy(text, btn, label) {
     function done() {
-      btn.textContent = 'اتنسخ ✓';
+      btn.textContent = 'اتنسخ الكود ✓';
       btn.classList.add('done');
-      setTimeout(function () { btn.textContent = text; btn.classList.remove('done'); }, 1800);
+      setTimeout(function () { btn.textContent = label; btn.classList.remove('done'); }, 2000);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallback(); });
@@ -82,9 +101,15 @@
     }
   }
 
+  /* الزرار الواحد: اللينك بيفتح في تاب جديد لوحده (target=_blank)، وهنا بننسخ الكود
+     في نفس اللحظة. لو النسخ فشل، المتجر مفتوح برضه. */
   document.addEventListener('click', function (e) {
-    var btn = e.target.closest ? e.target.closest('.code-btn[data-code]') : null;
-    if (btn) copy(btn.getAttribute('data-code'), btn);
+    var btn = e.target.closest ? e.target.closest('.go-one[data-code]') : null;
+    if (!btn) return;
+    var code = btn.getAttribute('data-code');
+    var label = btn.getAttribute('data-label') || btn.textContent;
+    btn.setAttribute('data-label', label);
+    copy(code, btn, label);
   });
 
 
@@ -94,33 +119,54 @@
     var pasteInput = document.getElementById('paste-url');
     var pasteMsg = document.getElementById('paste-msg');
     var META = null;
-    var isAliProduct = function (raw) {
+    var asUrl = function (raw) {
       var v = String(raw || '').trim();
       if (!v) return null;
       if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
       var u;
       try { u = new URL(v); } catch (e) { return null; }
       if (!/(^|\.)aliexpress\.com$/i.test(u.hostname)) return null;
-      if (!/\/item\//i.test(u.pathname)) return null;
-      return u.href;
+      return u;
+    };
+    var openLink = function (href) {
+      var base = (META && META.product_base) || '';
+      window.open(base ? base + encodeURIComponent(href) : href, '_blank', 'noopener');
     };
     pasteForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var clean = isAliProduct(pasteInput.value);
-      if (!clean) {
+      var raw = String(pasteInput.value || '').trim();
+      if (!raw) {
         pasteMsg.className = 'paste-msg err';
-        pasteMsg.textContent = 'ده مش لينك منتج من علي إكسبريس. اللينك بيكون فيه aliexpress.com/item/';
+        pasteMsg.textContent = 'الصق لينك المنتج أو اكتب اسمه.';
         return;
       }
-      var base = (META && META.product_base) || '';
-      if (base) {
+      var looksLikeLink = /\//.test(raw) || /\./.test(raw);
+      if (looksLikeLink) {
+        var u = asUrl(raw);
+        if (!u) {
+          pasteMsg.className = 'paste-msg err';
+          pasteMsg.textContent = 'ده مش لينك من علي إكسبريس.';
+          return;
+        }
+        if (!/\/item\//i.test(u.pathname)) {
+          pasteMsg.className = 'paste-msg err';
+          pasteMsg.textContent = 'ده لينك مش منتج. لينك المنتج فيه aliexpress.com/item/';
+          return;
+        }
         pasteMsg.className = 'paste-msg ok';
-        pasteMsg.textContent = 'فاتح المنتج على علي إكسبريس…';
-        window.open(base + encodeURIComponent(clean), '_blank', 'noopener');
-      } else {
-        pasteMsg.className = 'paste-msg ok';
-        pasteMsg.textContent = 'اللينك صح. الأسعار هتظهر هنا أول ما نوصّل الاتصال بعلي إكسبريس. السعر النهائي بيزيد بالشحن والجمارك.';
+        pasteMsg.textContent = 'فاتح المنتج على علي إكسبريس. السعر النهائي بيزيد بالشحن والجمارك.';
+        openLink(u.href);
+        return;
       }
+      if (raw.length < 3) {
+        pasteMsg.className = 'paste-msg err';
+        pasteMsg.textContent = 'اكتب اسم المنتج كامل.';
+        return;
+      }
+      var search = 'https://www.aliexpress.com/w/wholesale-' + encodeURIComponent(raw).replace(/%20/g, '-') + '.html';
+      pasteMsg.className = 'paste-msg ok';
+      pasteMsg.textContent = 'فتحنا بحث علي إكسبريس بالاسم ده. السعر النهائي بيزيد بالشحن والجمارك.';
+      openLink(search);
     });
     window.__setPasteMeta = function (m) { META = m; };
   }
@@ -142,19 +188,16 @@
         }
       }
 
+      var shown = real.length ? real : samples;
       if (listEl) {
-        if (real.length) {
-          listEl.innerHTML = real.map(function (c) { return cardHTML(c, meta); }).join('');
-          if (emptyEl) emptyEl.hidden = true;
-        } else {
-          listEl.innerHTML = '';
-          if (emptyEl) emptyEl.hidden = false;
-        }
+        listEl.innerHTML = shown.map(miniCard).join('');
+        if (emptyEl) emptyEl.hidden = real.length > 0;
       }
-      if (samplesWrap && samples.length) {
-        samplesWrap.innerHTML = samples.map(function (c) { return cardHTML(c, meta); }).join('');
-        var sec = samplesWrap.closest ? samplesWrap.closest('section') : null;
-        if (sec) sec.hidden = false; else samplesWrap.hidden = false;
+      var gridEl = document.getElementById('grid');
+      var gridEmpty = document.getElementById('grid-empty');
+      if (gridEl) {
+        gridEl.innerHTML = shown.map(function (c) { return productCard(c, meta); }).join('');
+        if (gridEmpty) gridEmpty.hidden = shown.length > 0;
       }
     })
     .catch(function () {
