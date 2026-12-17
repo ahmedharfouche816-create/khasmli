@@ -43,7 +43,7 @@
     return bits.join(' · ');
   }
 
-  var MARK = '<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">' +
+  var MARK = '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">' +
     '<path d="M13 17h22l-2 20H15z" fill="none" stroke="#cfcabf" stroke-width="2.4" stroke-linejoin="round"/>' +
     '<path d="M19 17v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#cfcabf" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
@@ -76,7 +76,7 @@
     var row = sample
       ? '<div class="crow is-sample"><span class="cnote">بدون كود — مثال توضيحي</span></div>'
       : '<div class="crow"><code>' + esc(c.code) + '</code>' +
-        '<button class="copy-ico" type="button" data-copy="' + esc(c.code) + '" aria-label="انسخ الكود">' +
+        '<button class="copy-ico" type="button" data-code="' + esc(c.code) + '" data-link="' + esc(outbound(c, meta)) + '" data-id="' + esc(c.id) + '" aria-label="انسخ الكود وافتح المتجر">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>' +
         '</button></div>';
     var cta = sample
@@ -110,6 +110,16 @@
     }
   }
 
+  /* فتح المتجر مع منع فتح تابين لو اتنين كليك ورا بعض على نفس الكارت */
+  var lastOpen = {};
+  function openOnce(id, link) {
+    var now = Date.now();
+    if (lastOpen[id] && now - lastOpen[id] < 1500) return false;
+    lastOpen[id] = now;
+    window.open(link, '_blank', 'noopener');
+    return true;
+  }
+
   /* الزرار الواحد: اللينك بيفتح في تاب جديد لوحده (target=_blank)، وهنا بننسخ الكود
      في نفس اللحظة. لو النسخ فشل، المتجر مفتوح برضه. */
   /* الوضع الليلي: بيتحفظ في المتصفح */
@@ -124,10 +134,17 @@
   });
 
   document.addEventListener('click', function (e) {
-    var ci = e.target.closest ? e.target.closest('.copy-ico[data-copy]') : null;
-    if (ci) { copy(ci.getAttribute('data-copy'), ci, ci.innerHTML); return; }
+    var ci = e.target.closest ? e.target.closest('.copy-ico[data-code]') : null;
+    if (ci) {
+      openOnce(ci.getAttribute('data-id') || ci.getAttribute('data-code'), ci.getAttribute('data-link'));
+      copy(ci.getAttribute('data-code'), ci, ci.innerHTML);
+      return;
+    }
     var btn = e.target.closest ? e.target.closest('.go-one[data-code]') : null;
     if (!btn) return;
+    var card = btn.closest ? btn.closest('.pcard, .code-card') : null;
+    var gid = card ? (card.querySelector('.copy-ico[data-id]') || {}).getAttribute?.('data-id') : null;
+    if (gid) lastOpen[gid] = Date.now();
     var code = btn.getAttribute('data-code');
     var label = btn.getAttribute('data-label') || btn.textContent;
     btn.setAttribute('data-label', label);
