@@ -229,7 +229,9 @@ export default {
     if (url.pathname === '/go') return handleClick(url, env, ctx);
 
     if (url.pathname === '/sync') {
-      if (!env.SYNC_KEY || url.searchParams.get('key') !== env.SYNC_KEY) {
+      // المفتاح بييجي في الهيدر مش في اللينك: اللينك بيتسجل في اللوجات وهستوري الشل وأي بروكسي في النص
+      const bearer = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      if (!env.SYNC_KEY || bearer !== env.SYNC_KEY) {
         return new Response('forbidden', { status: 403 });
       }
       try {
