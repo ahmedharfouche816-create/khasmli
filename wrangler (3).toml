@@ -1,0 +1,11 @@
+name = "khasmli"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# كرون يومي الساعة 6 الصبح بتوقيت القاهرة (4 UTC)
+[triggers]
+crons = ["0 4 * * *"]
+
+[[kv_namespaces]]
+binding = "CLICKS"
+id = "PUT_KV_NAMESPACE_ID_HERE"

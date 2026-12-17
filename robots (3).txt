@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ahmedharfouche816-create.github.io/khasmli/sitemap.xml
