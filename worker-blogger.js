@@ -157,7 +157,33 @@ async function syncToBlogger(env) {
 }
 
 /* ---------- clicks ---------- */
+function isAliHost(u) {
+  try {
+    const h = new URL(u).hostname;
+    return /(^|\.)aliexpress\.com$/i.test(h);
+  } catch (e) { return false; }
+}
+
 async function handleClick(url, env, ctx) {
+  const product = url.searchParams.get('u') || '';
+  if (product) {
+    if (!isAliHost(product)) return Response.redirect(SITE_FALLBACK, 302);
+    let link = product;
+    try {
+      const token = await admitadToken(env);
+      const res = await fetch(
+        `https://api.admitad.com/deeplink/${env.ADMITAD_AD_SPACE_ID}/advcampaign/${env.ADMITAD_CAMPAIGN_ID}/?ulp=${encodeURIComponent(product)}&subid=product`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (res.ok) {
+        const j = await res.json();
+        const l = Array.isArray(j) ? j[0] && j[0].link : j.link;
+        if (l) link = l;
+      }
+    } catch (e) { /* Admitad down: continue to the product */ }
+    return Response.redirect(link, 302);
+  }
+
   const id = url.searchParams.get('c') || url.searchParams.get('id') || '';
   const stored = await env.CLICKS.get(`coupon:${id}`, 'json');
   const target = stored && stored.url ? stored.url : SITE_FALLBACK;

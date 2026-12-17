@@ -29,6 +29,14 @@
       <h1>كوبونات علي إكسبريس اللي بتشتغل فعلًا</h1>
       <p class="lead">الكوبونات بتتنزّل هنا أول ما نتأكد إنها شغالة، والمنتهي بيتشال لوحده. مفيش كود قديم بيقابلك وتضييع وقت في صفحة الدفع.</p>
       <a class="chip" href="disclosure.html"><span class="dot"></span><b>إفصاح:</b> بناخد عمولة على المشتريات من لينكات الموقع</a>
+      <form class="paste" id="paste-form" novalidate>
+        <label for="paste-url">عندك لينك منتج؟ الصقه وشوف سعره</label>
+        <div class="paste-row">
+          <input id="paste-url" type="text" inputmode="url" autocomplete="off" placeholder="aliexpress.com/item/100500...">
+          <button type="submit">شوف السعر</button>
+        </div>
+        <p class="paste-msg" id="paste-msg" role="status"></p>
+      </form>
     </section>
 
     <section class="sec" id="coupons">

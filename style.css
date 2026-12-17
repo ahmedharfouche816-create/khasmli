@@ -114,3 +114,15 @@ a{color:inherit}
   .code-val{min-width:0}
   .post{padding-top:26px}
 }
+
+/* paste a product link */
+.paste{margin-top:26px;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;background:#fff;max-width:560px}
+.paste label{display:block;font-size:14px;color:var(--muted);margin-bottom:9px}
+.paste-row{display:flex;gap:8px;flex-wrap:wrap}
+.paste input{flex:1;min-width:220px;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:14.5px;font-family:inherit;background:#fff;color:var(--ink);direction:ltr;text-align:left}
+.paste input:focus{outline:none;border-color:var(--ink)}
+.paste button{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:11px 18px;font-size:14px;font-weight:500;font-family:inherit;cursor:pointer}
+.paste button:hover{background:#000}
+.paste-msg{margin:10px 0 0;font-size:13.5px;color:var(--muted);min-height:20px}
+.paste-msg.err{color:#a82a1d}
+.paste-msg.ok{color:#256b25}

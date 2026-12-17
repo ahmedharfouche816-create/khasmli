@@ -87,10 +87,49 @@
     if (btn) copy(btn.getAttribute('data-code'), btn);
   });
 
+
+  /* صندوق لينك المنتج: بيتحقق من اللينك، وبيستخدم product_base لما يتسجل. */
+  var pasteForm = document.getElementById('paste-form');
+  if (pasteForm) {
+    var pasteInput = document.getElementById('paste-url');
+    var pasteMsg = document.getElementById('paste-msg');
+    var META = null;
+    var isAliProduct = function (raw) {
+      var v = String(raw || '').trim();
+      if (!v) return null;
+      if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+      var u;
+      try { u = new URL(v); } catch (e) { return null; }
+      if (!/(^|\.)aliexpress\.com$/i.test(u.hostname)) return null;
+      if (!/\/item\//i.test(u.pathname)) return null;
+      return u.href;
+    };
+    pasteForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var clean = isAliProduct(pasteInput.value);
+      if (!clean) {
+        pasteMsg.className = 'paste-msg err';
+        pasteMsg.textContent = 'ده مش لينك منتج من علي إكسبريس. اللينك بيكون فيه aliexpress.com/item/';
+        return;
+      }
+      var base = (META && META.product_base) || '';
+      if (base) {
+        pasteMsg.className = 'paste-msg ok';
+        pasteMsg.textContent = 'فاتح المنتج على علي إكسبريس…';
+        window.open(base + encodeURIComponent(clean), '_blank', 'noopener');
+      } else {
+        pasteMsg.className = 'paste-msg ok';
+        pasteMsg.textContent = 'اللينك صح. الأسعار هتظهر هنا أول ما نوصّل الاتصال بعلي إكسبريس. السعر النهائي بيزيد بالشحن والجمارك.';
+      }
+    });
+    window.__setPasteMeta = function (m) { META = m; };
+  }
+
   fetch('coupons.json', { cache: 'no-cache' })
     .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function (data) {
       var meta = data || {};
+      if (window.__setPasteMeta) window.__setPasteMeta(meta);
       var all = (meta.coupons || []).filter(function (c) { return c && !isExpired(c); });
       if (pageCat) all = all.filter(function (c) { return c.category === pageCat; });
       var real = all.filter(function (c) { return !c.sample; });
