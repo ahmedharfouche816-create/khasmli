@@ -75,7 +75,10 @@
     if (c.expires) note.push('ينتهي ' + fmtDate(c.expires));
     var row = sample
       ? '<div class="crow is-sample"><span class="cnote">بدون كود — مثال توضيحي</span></div>'
-      : '<div class="crow"><code>' + esc(c.code) + '</code><span class="cnote">كود</span></div>';
+      : '<div class="crow"><code>' + esc(c.code) + '</code>' +
+        '<button class="copy-ico" type="button" data-copy="' + esc(c.code) + '" aria-label="انسخ الكود">' +
+        '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>' +
+        '</button></div>';
     var cta = sample
       ? '<span class="cta is-off">مثال</span>'
       : '<a class="cta" href="' + esc(outbound(c, meta)) + '" target="_blank" rel="nofollow sponsored noopener" data-code="' + esc(c.code) + '">فعّل الكود واشتري</a>';
@@ -109,7 +112,20 @@
 
   /* الزرار الواحد: اللينك بيفتح في تاب جديد لوحده (target=_blank)، وهنا بننسخ الكود
      في نفس اللحظة. لو النسخ فشل، المتجر مفتوح برضه. */
+  /* الوضع الليلي: بيتحفظ في المتصفح */
+  var themeBtn = document.getElementById('theme-btn');
+  var saved = null;
+  try { saved = localStorage.getItem('khasmli-theme'); } catch (e) {}
+  if (saved) document.documentElement.setAttribute('data-theme', saved);
+  if (themeBtn) themeBtn.addEventListener('click', function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('khasmli-theme', next); } catch (e) {}
+  });
+
   document.addEventListener('click', function (e) {
+    var ci = e.target.closest ? e.target.closest('.copy-ico[data-copy]') : null;
+    if (ci) { copy(ci.getAttribute('data-copy'), ci, ci.innerHTML); return; }
     var btn = e.target.closest ? e.target.closest('.go-one[data-code]') : null;
     if (!btn) return;
     var code = btn.getAttribute('data-code');
