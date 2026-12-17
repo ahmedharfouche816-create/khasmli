@@ -212,3 +212,59 @@ a{color:inherit}
 /* [hidden] لازم تكسب على display */
 #grid-empty[hidden],.cols.is-empty .side[hidden]{display:none!important}
 .empty[hidden]{display:none!important}
+
+/* ===== الهوية: برتقالي، مارك، وضع ليلي ===== */
+:root{--accent:#e8452b;--accent-2:#f07a1a}
+[data-theme="dark"]{
+  --bg:#121317; --paper:#191b21; --ink:#f2f1ee; --muted:#a0a4ad; --line:#2a2d35;
+  --accent:#ff6a4d; --accent-soft:#2a1c1a; --accent-line:#5a2b23;
+}
+[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
+[data-theme="dark"] .band{background:linear-gradient(180deg,#2a1f18 0%,#1a1b20 100%);border-color:#33261f}
+[data-theme="dark"] .search,[data-theme="dark"] .mini-card,[data-theme="dark"] .pcard,[data-theme="dark"] .cat,
+[data-theme="dark"] .post-card,[data-theme="dark"] .empty,[data-theme="dark"] .summary{background:#191b21;border-color:var(--line)}
+[data-theme="dark"] .pcard-media{background:#15171c;border-color:var(--line)}
+[data-theme="dark"] .tchip{background:#191b21;border-color:#33363e;color:#b9bcc4}
+[data-theme="dark"] .go-one,[data-theme="dark"] .cta{background:#f2f1ee;color:#121317}
+[data-theme="dark"] .search button{background:var(--accent);color:#121317}
+[data-theme="dark"] .thumb.is-mark{background:#15171c}
+
+.brand{display:inline-flex;align-items:center;gap:9px}
+.brand .mark{flex:none}
+.brand span{font-weight:700;font-size:22px;letter-spacing:-.6px}
+.theme-btn{background:none;border:1px solid var(--line);border-radius:999px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);flex:none}
+.theme-btn:hover{color:var(--ink);border-color:var(--ink)}
+.site-head{gap:14px}
+.site-head nav{margin-inline-start:auto;order:2}
+
+.band{background:linear-gradient(135deg,#ffd7b0 0%,#ffb877 45%,#ffa463 100%);border:0}
+[data-theme="dark"] .band{background:linear-gradient(135deg,#3a2415 0%,#2a1f18 100%)}
+.band h1{color:#2a1a10}
+[data-theme="dark"] .band h1{color:#ffe6cf}
+.band .search{border:0;box-shadow:0 6px 18px rgba(120,60,10,.12)}
+.search button{background:linear-gradient(180deg,#ff7a3d,#e8452b)}
+.tchip{background:rgba(255,255,255,.85);border-color:rgba(255,255,255,.6);color:#5a3a22}
+[data-theme="dark"] .tchip{background:#241a14;border-color:#3a2a1e;color:#e6c9ae}
+
+.price b{color:var(--accent)}
+.pbadge{background:linear-gradient(180deg,#ff7a3d,#e8452b)}
+.cta,.go-one{background:linear-gradient(180deg,#ff7a3d,#e8452b);color:#fff}
+.cta:hover,.go-one:hover{filter:brightness(.95);background:linear-gradient(180deg,#ff7a3d,#e8452b)}
+.crow{background:#fff6ef;border-color:#f2d4bd}
+[data-theme="dark"] .crow{background:#241a14;border-color:#3a2a1e}
+.crow code{color:#c2410c}
+[data-theme="dark"] .crow code{color:#ffb08a}
+.copy-ico{background:none;border:0;padding:2px;cursor:pointer;color:#c2410c;display:inline-flex;flex:none}
+.copy-ico:hover{opacity:.7}
+
+.tip{margin-top:14px;border:1px solid #f0dcae;background:#fffaf0;border-radius:12px;padding:13px 14px}
+[data-theme="dark"] .tip{background:#221d14;border-color:#3d3320}
+.tip b{display:block;font-size:13px;color:#8a6100;margin-bottom:5px}
+[data-theme="dark"] .tip b{color:#e0b566}
+.tip p{margin:0;font-size:13px;color:var(--muted);line-height:1.7}
+.foot-meta{font-size:12px;color:#9b9ea5}
+
+/* ترتيب الهيدر: البراند يمين، الناف جنبه، الزرار في أقصى الشمال */
+.site-head nav{margin-inline-start:0;margin-inline-end:auto;order:0}
+.theme-btn{margin-inline-start:auto;order:1}
+.brand{order:-1}
