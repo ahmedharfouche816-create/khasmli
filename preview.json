@@ -1,0 +1,82 @@
+{
+  "updated": "2026-12-17T18:00:00+02:00",
+  "click_base": "",
+  "product_base": "",
+  "fallback_url": "https://www.aliexpress.com/",
+  "coupons": [
+    {
+      "id": "pv-1",
+      "code": "PREVIEW10",
+      "title": "سماعة بلوتوث لاسلكية بعزل ضوضاء",
+      "discount": "25%",
+      "price": "$18.90",
+      "old_price": "$25.20",
+      "min_spend": "الحد الأدنى 20 دولار",
+      "expires": "2026-12-31",
+      "category": "phones",
+      "url": "https://www.aliexpress.com/"
+    },
+    {
+      "id": "pv-2",
+      "code": "PREVIEW38",
+      "title": "ساعة ذكية بشاشة AMOLED",
+      "discount": "38%",
+      "price": "$22.50",
+      "old_price": "$36.30",
+      "min_spend": "الحد الأدنى 25 دولار",
+      "expires": "2026-12-28",
+      "category": "watches",
+      "url": "https://www.aliexpress.com/"
+    },
+    {
+      "id": "pv-3",
+      "code": "PREVIEW15",
+      "title": "شاحن سريع 65 واط بثلاث مخارج",
+      "discount": "15%",
+      "price": "$12.40",
+      "old_price": "$14.60",
+      "min_spend": "",
+      "expires": "2027-01-05",
+      "category": "phones",
+      "url": "https://www.aliexpress.com/"
+    },
+    {
+      "id": "pv-4",
+      "code": "PREVIEW45",
+      "title": "مكنسة سيارة محمولة 120 واط",
+      "discount": "45%",
+      "price": "$16.80",
+      "old_price": "$30.50",
+      "min_spend": "الحد الأدنى 30 دولار",
+      "expires": "2026-12-30",
+      "category": "car",
+      "url": "https://www.aliexpress.com/"
+    },
+    {
+      "id": "pv-5",
+      "code": "PREVIEW30",
+      "title": "طقم أدوات مطبخ سيليكون 12 قطعة",
+      "discount": "30%",
+      "price": "$9.90",
+      "old_price": "$14.10",
+      "min_spend": "",
+      "expires": "2027-01-10",
+      "category": "home",
+      "url": "https://www.aliexpress.com/",
+      "grid_only": true
+    },
+    {
+      "id": "pv-6",
+      "code": "PREVIEW20",
+      "title": "كاميرا مراقبة داخلية واي فاي",
+      "discount": "20%",
+      "price": "$21.00",
+      "old_price": "$26.30",
+      "min_spend": "الحد الأدنى 20 دولار",
+      "expires": "2026-12-29",
+      "category": "tools",
+      "url": "https://www.aliexpress.com/",
+      "grid_only": true
+    }
+  ]
+}

@@ -65,6 +65,11 @@
     var badge = '<span class="pbadge' + (sample ? ' is-sample' : '') + '">' + esc(c.discount || '') + '</span>';
     var media = '<div class="pcard-media">' + badge +
       (c.image ? '<img src="' + esc(c.image) + '" alt="" loading="lazy">' : MARK) + '</div>';
+    var priceHtml = '';
+    if (c.price) {
+      priceHtml = '<div class="price"><b>' + esc(c.price) + '</b>' +
+        (c.old_price ? '<s>' + esc(c.old_price) + '</s>' : '') + '</div>';
+    }
     var note = [];
     if (c.min_spend) note.push(esc(c.min_spend));
     if (c.expires) note.push('ينتهي ' + fmtDate(c.expires));
@@ -77,6 +82,7 @@
     return '<article class="pcard">' + media +
       '<div class="pcard-body">' +
         '<h3>' + esc(c.title || '') + '</h3>' +
+        priceHtml +
         (note.length ? '<p class="pcard-note">' + note.join(' · ') + '</p>' : '') +
         row + cta +
       '</div></article>';
@@ -171,7 +177,8 @@
     window.__setPasteMeta = function (m) { META = m; };
   }
 
-  fetch('coupons.json', { cache: 'no-cache' })
+  var dataSrc = body.getAttribute('data-source') || 'coupons.json';
+  fetch(dataSrc, { cache: 'no-cache' })
     .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function (data) {
       var meta = data || {};
@@ -190,7 +197,7 @@
 
       var shown = real;
       if (listEl) {
-        listEl.innerHTML = shown.map(miniCard).join('');
+        listEl.innerHTML = shown.filter(function (c) { return !c.grid_only; }).map(miniCard).join('');
         if (emptyEl) emptyEl.hidden = real.length > 0;
       }
       /* الشيبس بتتحسب من البيانات بس. مفيش بيانات = مفيش شيبس. */
