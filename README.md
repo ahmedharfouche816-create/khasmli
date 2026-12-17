@@ -1,40 +1,127 @@
-# خصملي — موقع كوبونات علي إكسبريس
+# خصملي — كوبونات علي إكسبريس
 
-موقع عربي (RTL) بيعرض كوبونات علي إكسبريس، مبني على GitHub Pages، وبيتحدث من نفسه عن طريق Cloudflare Worker بيسحب الكوبونات من Admitad.
+موقع عربي (RTL) على GitHub Pages، بيتحدث من نفسه عن طريق Cloudflare Worker بيسحب الكوبونات من Admitad ويكتبها في `coupons.json`.
 
-## الحالة دلوقتي (17 ديسمبر 2026)
+## الحالة دلوقتي
 
 | حاجة | الحالة |
 | --- | --- |
-| الموقع | شغال على GitHub Pages، مفيش فيه أي API ولا مفتاح |
-| الكوبونات الحقيقية | **صفر**. فيه 3 أمثلة مكتوب عليها "مثال" في الصفحة، من غير كود |
-| Worker | الكود جاهز ومتسجل هنا، **مش منشور**، مستني حساب Admitad |
-| تتبع النقرات | جاهز في الـ Worker، شغال لما الـ Worker ينشر |
-| لينكات الأفليت | مبنية من مكان واحد (`click_base`)، بتتحول كلها بتغيير قيمة واحدة |
+| الموقع | شغال على GitHub Pages |
+| الكوبونات الحقيقية | **صفر** لحد ما حساب Admitad يتعمل ويتعتمد |
+| الـ Worker | الكود جاهز في `worker.js`، **مش منشور** |
+| عدّ النقرات | جاهز في الـ Worker، شغال أول ما ينشر |
+| لينكات الأفليت | بتتحول بتغيير قيمتين في `coupons.json` |
 
-اللي ناقص كله بيتحل بعد حساب Admitad: التسجيل، والموافقة على برنامج AliExpress WW، واعتماد الـ ad space. الـ coupons API بيرجع كوبونات البرامج اللي الـ ad space اتعتمد فيها بس، فقبل الاعتماد مش هيرجع حاجة.
+صفحة `preview.html` بتوري الشكل النهائي ببيانات أمثلة، ممنوعة من الفهرسة ومش متوصلة من الموقع.
 
-## الملفات
+---
 
+# ✅ قائمة التشغيل: يوم ما حساب Admitad يوصلك
+
+الخطوات بالترتيب. لو عملتها كلها، الموقع بيشتغل لوحده بعد كده.
+
+## 0. قبل أي حاجة، اتأكد إنك جوه البرنامج
+
+- الحساب على Admitad متعتمد.
+- الـ ad space (الموقع) متضاف ومتعتمد.
+- برنامج **AliExpress WW** متقدم له ومتقبل.
+
+من غير التلاتة دول، الـ coupons API بيرجع فاضي ومفيش حاجة هتشتغل.
+
+## 1. الأرقام الأربعة من Admitad
+
+| القيمة | من فين في لوحة Admitad | اسمها في الكود |
+| --- | --- | --- |
+| client id | إعدادات الوصول للـ API (client credentials) | `ADMITAD_CLIENT_ID` |
+| client secret | نفس المكان | `ADMITAD_CLIENT_SECRET` |
+| ad space id | رقم الموقع بعد اعتماده (الـ `w_id` في deeplink) | `ADMITAD_AD_SPACE_ID` |
+| campaign id | رقم برنامج AliExpress WW (الـ `c_id` في deeplink) | `ADMITAD_CAMPAIGN_ID` |
+
+## 2. توكن GitHub
+
+Fine-grained token على ريبو `ahmedharfouche816-create/khasmli` بس، بصلاحية **Contents: Read and write**. ده اللي بيخلي الـ Worker يكتب `coupons.json`.
+
+## 3. حساب Cloudflare و KV
+
+```bash
+npx wrangler login
+npx wrangler kv namespace create CLICKS
 ```
-index.html            الرئيسية: الكوبونات + الأقسام + المقالات
-cat-*.html            8 صفحات أقسام
-art-*.html            4 مقالات
-disclosure.html       صفحة الإفصاح عن العمولة
-style.css, app.js     التنسيق والسكربت (مفيش أي مكتبة خارجية ولا تتبع)
-coupons.json          ملف البيانات الوحيد اللي الصفحة بتقراه
-worker.js             Cloudflare Worker (سحب الكوبونات + عد النقرات)
-wrangler.toml         إعدادات النشر والكرون
+حط الـ `id` اللي بيطلع مكان `PUT_KV_NAMESPACE_ID_HERE` في `wrangler.toml`.
+
+## 4. الأسرار
+
+```bash
+npx wrangler secret put ADMITAD_CLIENT_ID
+npx wrangler secret put ADMITAD_CLIENT_SECRET
+npx wrangler secret put ADMITAD_AD_SPACE_ID
+npx wrangler secret put ADMITAD_CAMPAIGN_ID
+npx wrangler secret put GITHUB_TOKEN
+npx wrangler secret put GITHUB_REPO        # ahmedharfouche816-create/khasmli
+npx wrangler secret put SYNC_KEY           # أي نص طويل عشوائي
+npx wrangler secret put CLICK_BASE         # https://<worker>/go?c=
 ```
 
-## coupons.json
+## 5. النشر
 
-الصفحة بتقرا الملف ده بس. الـ Worker هو اللي بيعيد كتابته كل يوم.
+```bash
+npx wrangler deploy
+```
+بعد كده الـ cron اليومي بيشتغل الساعة 4 UTC (6 الصبح بتوقيت القاهرة).
+
+## 6. أول سحب يدوي
+
+```bash
+curl "https://<worker>.workers.dev/sync?key=<SYNC_KEY>"
+```
+المفروض يرجع `{"ok":true,"coupons":<عدد أكبر من صفر>}`. لو رجع `coupons:0`، المشكلة في خطوة 0 (البرنامج مش متقبل) أو في `ADMITAD_CAMPAIGN_ID`.
+
+## 7. القيمتين في coupons.json
+
+في `coupons.json` بدّل القيمتين دول:
+
+```json
+"click_base": "https://<worker>.workers.dev/go?c=",
+"product_base": "https://<worker>.workers.dev/go?u="
+```
+
+من اللحظة دي، كل لينك في الموقع بيمر على الـ Worker: بيتحسب في KV، وبيتحول لرابط أفليت من Admitad. **مفيش أي صفحة بتتعدل.**
+
+---
+
+# الاختبارات التلاتة
+
+## أ. هل النقرة بتتحسب؟
+
+1. افتح الموقع، دوس زرار كوبون.
+2. في لوحة Cloudflare: Workers → KV → `CLICKS` → دور على مفتاح بالشكل `clicks:<تاريخ اليوم>:<id الكوبون>`.
+3. القيمة لازم تكون `1`، وبتزيد مع كل نقرة.
+4. في Admitad: التقارير → SubID، لازم تلاقي الـ id بتاع الكوبون ده ظاهر خلال دقايق.
+
+لو الخطوة 2 شغالة والـ 4 لأ: التوكن أو الـ campaign id غلط، والنقرة بتتحول للمتجر من غير تتبع.
+
+## ب. هل الكوبون المنتهي بيختفي؟
+
+1. في Admitad، خد كوبون لسه شغال وسجّل الـ id بتاعه.
+2. شغّل `/sync` تاني، وتأكد إنه ظهر في الموقع.
+3. في KV، افتح مفتاح `coupons.json` وبدّل `expires` بتاع الكوبون ده لتاريخ ماضي (مثال `2020-01-01`).
+4. شغّل `/sync` تاني، واعمل refresh للموقع.
+
+**المتوقع:** الكوبون يختفي من الصفحة. فيه طبقتين حماية: الـ Worker بيشيل المنتهي قبل ما يكتب الملف، والصفحة نفسها بتستخبيه لو تاريخه عدّى.
+
+## ج. هل الموقع بيعرض الكوبونات الحقيقية؟
+
+افتح `https://ahmedharfouche816-create.github.io/khasmli/coupons.json` في المتصفح: لازم تلاقي `coupons` فيها عناصر، و`updated` بتاريخ النهاردة. الصفحة بتقرا الملف ده مباشرة.
+
+---
+
+# شكل coupons.json
 
 ```json
 {
-  "updated": "2026-12-17T17:30:00+02:00",
+  "updated": "2026-12-17T18:00:00+02:00",
   "click_base": "",
+  "product_base": "",
   "fallback_url": "https://www.aliexpress.com/",
   "coupons": [
     {
@@ -46,89 +133,26 @@ wrangler.toml         إعدادات النشر والكرون
       "expires": "2026-12-31",
       "category": "phones",
       "url": "https://www.aliexpress.com/...",
+      "image": "",
+      "price": "",
+      "old_price": "",
+      "free_shipping": false,
       "sample": false
     }
   ]
 }
 ```
 
-- `expires` بيوم واحد (`YYYY-MM-DD`). الكوبون اللي تاريخه عدّى بيتشال من الصفحة حتى لو لسه في الملف.
-- `sample: true` معناها كوبون توضيحي، وبيظهر في الصفحة بشارة "مثال" ومن غير زرار نسخ.
-- `category` لازم تكون واحدة من: `phones, home, tools, beauty, watches, sports, kids, car`.
+- `category` واحدة من: `phones, home, tools, beauty, watches, sports, kids, car`.
+- `image` و `price` و `old_price` مش بتيجي من Admitad؛ سايبين مكانهم فاضي، والكارت بيعرض علامة المتجر بدل الصورة. أول ما يتوفر مصدر منتجات، بيتعبوا ويظهروا من غير أي تعديل في التصميم.
+- `free_shipping: true` هو اللي بيخلي شيبس "شحن مجاني" تظهر. مفيش قيمة = مفيش شيبس.
+- `sample: true` = كوبون توضيحي، بيتعرض بشارة "مثال" ومن غير كود.
 
-## لينكات الشراء
-
-كل زرار "اذهب للمتجر" بيتولد في `app.js` من دالة واحدة:
-
-1. لو `click_base` متسجل → اللينك = `click_base + id` (ودي صفحة الـ Worker اللي بتحول للينك الأفليت وتعد النقرة).
-2. لو `click_base` فاضي → اللينك = `url` بتاع الكوبون نفسه.
-
-يعني تشغيل الأفليت = تغيير قيمة `click_base` في `coupons.json`. مفيش أي صفحة هتتعدل.
-
-## تشغيل الـ Worker
-
-المطلوب: حساب Cloudflare (الخطة المجانية كفاية) و `wrangler` مثبت.
-
-```bash
-npx wrangler login
-
-# 1) مساحة تخزين للنقرات والكوبونات
-npx wrangler kv namespace create CLICKS
-# حط الـ id اللي بيطلع في wrangler.toml مكان PUT_KV_NAMESPACE_ID_HERE
-
-# 2) الأسرار (كلها على Cloudflare، مفيش ولا واحد في الريبو)
-npx wrangler secret put ADMITAD_CLIENT_ID
-npx wrangler secret put ADMITAD_CLIENT_SECRET
-npx wrangler secret put ADMITAD_AD_SPACE_ID
-npx wrangler secret put ADMITAD_CAMPAIGN_ID
-npx wrangler secret put GITHUB_TOKEN
-npx wrangler secret put GITHUB_REPO
-npx wrangler secret put SYNC_KEY
-npx wrangler secret put CLICK_BASE
-
-# 3) النشر
-npx wrangler deploy
-
-# 4) أول سحب يدوي (بياخد ثانية)
-curl "https://khasmli.<حسابك>.workers.dev/sync?key=<SYNC_KEY>"
-```
-
-بعد النشر، غيّر `click_base` في `coupons.json` لـ:
+# الملفات
 
 ```
-https://khasmli.<حسابك>.workers.dev/go?c=
+index.html, cat-*.html, articles.html, art-*.html, disclosure.html, 404.html
+style.css, app.js, coupons.json, preview.html, preview.json
+worker.js, wrangler.toml
+robots.txt, sitemap.xml
 ```
-
-ومن هنا كل لينك في الموقع بيعدي على الـ Worker.
-
-### الأسرار: كل واحد بيجي من فين
-
-| الاسم | من فين |
-| --- | --- |
-| `ADMITAD_CLIENT_ID` / `ADMITAD_CLIENT_SECRET` | حساب Admitad → إعدادات الوصول للـ API (client credentials) |
-| `ADMITAD_AD_SPACE_ID` | رقم الـ ad space (الموقع) بعد ما يتضاف ويتعتمد. ده الـ `w_id` في deeplink |
-| `ADMITAD_CAMPAIGN_ID` | رقم برنامج AliExpress WW في Admitad. ده الـ `c_id` في deeplink |
-| `GITHUB_TOKEN` | Fine-grained token على الريبو ده بس، بصلاحية Contents: Read and write |
-| `GITHUB_REPO` | `ahmedharfouche816-create/khasmli` |
-| `SYNC_KEY` | أي نص طويل عشوائي، بيمنع أي حد يشغل الـ sync |
-| `CLICK_BASE` | `https://<worker>/go?c=` |
-| KV `CLICKS` | بيتعمل في الخطوة 1، بيشيل الكوبونات وعدّ النقرات |
-
-## الـ Worker بيعمل إيه بالظبط
-
-- **كل يوم 4 UTC (6 الصبح القاهرة):** ياخد توكن من Admitad، يسحب كوبونات برنامج AliExpress، يشيل:
-  - الكوبونات اللي مش `active` أو اللي `date_end` بتاعها عدّى،
-  - الكوبونات اللي من غير كود (الزائر بييجي ينسخ كود)،
-  - الكوبونات اللي مناطقها مش مصر (لو المناطق فاضية بتتحسب متاحة للكل)،
-  - الكوبونات المكررة بنفس الكود،
-  
-  وبعدين يكتب `coupons.json` في الريبو عن طريق GitHub API، وGitHub Pages بينشر التحديث لوحده.
-- **`/go?c=<id>`:** بيدور على الكوبون في KV، بيعد النقرة (مفتاح لكل يوم ولكل كوبون)، بياخد لينك أفليت من Admitad deeplink generator (`subid` = id الكوبون عشان تعرف أنهي كوبون بيجيب مبيعات)، ويحوّل الزائر بـ 302. لو Admitad واقع، بيحوّل للمتجر على طول بدل ما يعرض خطأ.
-- **`/sync?key=...`:** نفس السحب بس بالطلب، للتجربة.
-
-## حاجات معروفة وناقصة
-
-- **تصنيف الأقسام تقريبي.** الـ Worker بيحط كل كوبون في `phones` أو `home` حسب اسم البرنامج. لما الكوبونات الحقيقية تظهر لازم قاعدة تصنيف حقيقية (حسب اسم الكوبون أو كلمات في الوصف)، وإلا الأقسام هتبقى غلط.
-- **الكوبونات من غير كود بتتشال** لأن فكرة الموقع كود بيتنسخ. لو عايز تعرض عروض من غير كود، ده تغيير في `normalize()` وسطر في الصفحة.
-- **الأسعار مش موجودة في بيانات Admitad للكوبونات**، فالصفحة بتعرض نسبة الخصم وشروط الكوبون زي ما البرنامج بيبعتها، مش سعر نهائي.
-- **الموقع مبني على إن الكود القديم يتشال**، وده شغل الـ Worker اليومي. لو الكرون اتوقف، الكوبونات المنتهية بتتشال برضه في الصفحة (فلترة `expires` في `app.js`)، بس الجديد مش هينزل.
