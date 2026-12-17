@@ -3,39 +3,5 @@
   "click_base": "",
   "product_base": "",
   "fallback_url": "https://www.aliexpress.com/",
-  "coupons": [
-    {
-      "id": "sample-phones-1",
-      "code": "",
-      "title": "خصم على إكسسوارات الموبايل",
-      "discount": "10%",
-      "min_spend": "الحد الأدنى للطلب 30 دولار",
-      "expires": "",
-      "category": "phones",
-      "url": "https://www.aliexpress.com/",
-      "sample": true
-    },
-    {
-      "id": "sample-home-1",
-      "code": "",
-      "title": "خصم على أدوات المطبخ",
-      "discount": "5 دولار",
-      "min_spend": "على الطلبات فوق 40 دولار",
-      "expires": "",
-      "category": "home",
-      "url": "https://www.aliexpress.com/",
-      "sample": true
-    },
-    {
-      "id": "sample-beauty-1",
-      "code": "",
-      "title": "خصم على أدوات المكياج",
-      "discount": "8%",
-      "min_spend": "للحسابات الجديدة",
-      "expires": "",
-      "category": "beauty",
-      "url": "https://www.aliexpress.com/",
-      "sample": true
-    }
-  ]
+  "coupons": []
 }
