@@ -193,6 +193,24 @@
         listEl.innerHTML = shown.map(miniCard).join('');
         if (emptyEl) emptyEl.hidden = real.length > 0;
       }
+      /* الشيبس بتتحسب من البيانات بس. مفيش بيانات = مفيش شيبس. */
+      var chipsEl = document.getElementById('chips');
+      if (chipsEl) {
+        var chips = [];
+        if (real.length) {
+          chips.push(real.length + ' كوبون شغال');
+          var best = 0;
+          real.forEach(function (c) {
+            var m = /(\d+)\s*%/.exec(String(c.discount || ''));
+            if (m && +m[1] > best) best = +m[1];
+          });
+          if (best > 0) chips.push('توفير حتى ' + best + '%');
+          if (real.some(function (c) { return c.free_shipping; })) chips.push('شحن مجاني');
+        }
+        chipsEl.innerHTML = chips.map(function (t) { return '<span class="tchip">' + esc(t) + '</span>'; }).join('');
+        chipsEl.hidden = chips.length === 0;
+      }
+
       var gridEl = document.getElementById('grid');
       var gridEmpty = document.getElementById('grid-empty');
       if (gridEl) {
