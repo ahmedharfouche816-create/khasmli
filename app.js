@@ -76,12 +76,12 @@
     var row = sample
       ? '<div class="crow is-sample"><span class="cnote">بدون كود — مثال توضيحي</span></div>'
       : '<div class="crow"><code>' + esc(c.code) + '</code>' +
-        '<button class="copy-ico" type="button" data-code="' + esc(c.code) + '" data-link="' + esc(outbound(c, meta)) + '" data-id="' + esc(c.id) + '" aria-label="انسخ الكود وافتح المتجر">' +
+        '<button class="copy-ico" type="button" data-code="' + esc(c.code) + '" data-link="' + esc(outbound(c, meta)) + '" data-id="' + esc(c.id) + '" title="انسخ الكود وافتح المتجر في تاب جديد" aria-label="انسخ الكود وافتح المتجر في تاب جديد">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>' +
         '</button></div>';
     var cta = sample
       ? '<span class="cta is-off">مثال</span>'
-      : '<a class="cta" href="' + esc(outbound(c, meta)) + '" target="_blank" rel="nofollow sponsored noopener" data-code="' + esc(c.code) + '">فعّل الكود واشتري</a>';
+      : '<a class="cta" href="' + esc(outbound(c, meta)) + '" target="_blank" rel="nofollow sponsored noopener" data-code="' + esc(c.code) + '">انسخ الكود واشترِ</a>';
     return '<article class="pcard">' + media +
       '<div class="pcard-body">' +
         '<h3>' + esc(c.title || '') + '</h3>' +
