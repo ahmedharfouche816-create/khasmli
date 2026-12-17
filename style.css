@@ -187,3 +187,12 @@ a{color:inherit}
 .cta:hover{background:#000}
 .cta.done{background:#1f6b2a}
 .cta.is-off{background:#f1efe9;color:#8a8d94}
+
+/* ===== تعديلات: عنوان أكبر، شريط أقصر، الأعمدة معكوسة ===== */
+.band{padding:22px 24px 16px}
+.band h1{font-size:clamp(30px,4.6vw,44px);margin:0 0 14px;letter-spacing:-1px;line-height:1.15}
+.cols{grid-template-columns:1fr 290px}
+.cols.is-empty{grid-template-columns:1fr}
+.cols.is-empty .side{display:none}
+@media (max-width:820px){.cols{grid-template-columns:1fr}}
+#grid-empty{margin-top:4px}
