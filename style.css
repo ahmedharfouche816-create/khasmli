@@ -268,3 +268,12 @@ a{color:inherit}
 .site-head nav{margin-inline-start:0;margin-inline-end:auto;order:0}
 .theme-btn{margin-inline-start:auto;order:1}
 .brand{order:-1}
+
+/* خانة الصورة: أصغر وأدق، وبتقرا كحالة مصممة مش مربع فاضي */
+.pcard-media{aspect-ratio:16/10;background:
+  radial-gradient(circle at 1px 1px, rgba(180,170,155,.35) 1px, transparent 0) 0 0/14px 14px,
+  linear-gradient(180deg,#fdfaf6,#f6f2ea)}
+[data-theme="dark"] .pcard-media{background:
+  radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0) 0 0/14px 14px,
+  linear-gradient(180deg,#1a1c22,#15171c)}
+.pcard-media svg{opacity:.9}
