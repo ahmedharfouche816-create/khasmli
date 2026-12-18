@@ -84,6 +84,9 @@ function normalize(item) {
   const code = (item.promocode || '').trim();
   if (!code) return null; // الكوبونات اللي من غير كود مش بتتحط، الزائر بييجي عشان ينسخ كود
   const target = item.goto_link || item.frameset_link || (item.campaign && item.campaign.site_url) || SITE_FALLBACK;
+  const campName = (item.campaign && item.campaign.name) || 'المتجر';
+  const storeSlug = slug(campName).split('-')[0] || 'store';
+  const store = { name: campName, slug: storeSlug, campaign_id: item.__campaign || '' };
   return {
     id: `adm-${item.id}`,
     code,
@@ -92,13 +95,23 @@ function normalize(item) {
     min_spend: '',
     expires: (item.date_end || '').slice(0, 10),
     category: slug(item.campaign && item.campaign.name).includes('phone') ? 'phones' : 'home',
+    store: store,
     url: target,
     sample: false
   };
 }
 
 async function buildCouponsFile(env) {
-  const raw = await fetchAdmitadCoupons(env);
+  const ids = campaignIds(env);
+  let raw = [];
+  for (const id of ids) {
+    try {
+      const list = await fetchAdmitadCoupons(env, id);
+      list.forEach(function (item) { item.__campaign = id; raw.push(item); });
+    } catch (e) {
+      console.error('campaign ' + id + ' failed:', e.message);
+    }
+  }
   const today = new Date().toISOString().slice(0, 10);
   const seen = new Set();
   const coupons = [];
@@ -176,7 +189,7 @@ async function handleClick(url, env, ctx) {
     try {
       const token = await admitadToken(env);
       const res = await fetch(
-        `https://api.admitad.com/deeplink/${env.ADMITAD_AD_SPACE_ID}/advcampaign/${env.ADMITAD_CAMPAIGN_ID}/?ulp=${encodeURIComponent(product)}&subid=product`,
+        `https://api.admitad.com/deeplink/${env.ADMITAD_AD_SPACE_ID}/advcampaign/${campaignIds(env)[0]}/?ulp=${encodeURIComponent(product)}&subid=product`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       if (res.ok) {
@@ -189,8 +202,9 @@ async function handleClick(url, env, ctx) {
   }
 
   const id = url.searchParams.get('c') || url.searchParams.get('id') || '';
-  const stored = await env.CLICKS.get('coupons.json', 'json');
-  const coupon = stored && stored.coupons ? stored.coupons.find((c) => c.id === id) : null;
+  const stored = await env.CLICKS.get(OFFERS_KEY, 'json');
+  const list = (stored && stored.data && stored.data.coupons) || [];
+  const coupon = list.find((c) => c.id === id) || null;
   const target = coupon ? coupon.url : SITE_FALLBACK;
 
   if (id) {
@@ -218,15 +232,64 @@ async function handleClick(url, env, ctx) {
   return Response.redirect(location, 302);
 }
 
+/* ===== طبقة الكاش: الصفحة بتسأل الـ Worker، والـ Worker بيخدم من KV ===== */
+const OFFERS_KEY = 'offers:cache';
+const FRESH_MS = 15 * 60 * 1000;      // أقل من كده: خدمة من الكاش على طول
+const HARD_MS = 12 * 60 * 60 * 1000;  // أكبر من كده: تحديث متزامن قبل الرد
+
+async function refreshOffers(env) {
+  const data = await buildCouponsFile(env);
+  await env.CLICKS.put(OFFERS_KEY, JSON.stringify({ savedAt: Date.now(), data }));
+  // الملف الثابت على GitHub بيتكتب كخطة احتياطية، من غير ما يعطّل الرد
+  try { await writeToGithub(env, data); } catch (e) { console.error('github write failed:', e.message); }
+  return data;
+}
+
+async function getOffers(env, ctx, force) {
+  const cached = await env.CLICKS.get(OFFERS_KEY, 'json');
+  const age = cached ? Date.now() - cached.savedAt : Infinity;
+
+  if (!force && cached && age < FRESH_MS) return { data: cached.data, source: 'cache' };
+
+  if (!force && cached && age < HARD_MS) {
+    // stale-while-revalidate: الزائر بياخد آخر نسخة صح، والتحديث بيحصل في الخلفية
+    ctx.waitUntil(refreshOffers(env).catch((e) => console.error('bg refresh failed:', e.message)));
+    return { data: cached.data, source: 'stale' };
+  }
+
+  try {
+    return { data: await refreshOffers(env), source: 'fresh' };
+  } catch (e) {
+    if (cached) return { data: cached.data, source: 'stale' };
+    throw e;
+  }
+}
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Cache-Control': 'no-store',
+  'Content-Type': 'application/json; charset=utf-8'
+};
+
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(syncCoupons(env).catch((e) => console.error('sync failed:', e.message)));
+    ctx.waitUntil(refreshOffers(env).catch((e) => console.error('cron refresh failed:', e.message)));
   },
 
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname === '/go') return handleClick(url, env, ctx);
+
+    if (url.pathname === '/offers') {
+      try {
+        const { data, source } = await getOffers(env, ctx, false);
+        return new Response(JSON.stringify({ ...data, source }), { headers: CORS });
+      } catch (e) {
+        // 503 معناها: مفيش كاش ومش قادرين نوصل لـ Admitad، فالصفحة تروح للملف الثابت
+        return new Response(JSON.stringify({ error: 'upstream', detail: e.message }), { status: 503, headers: CORS });
+      }
+    }
 
     if (url.pathname === '/sync') {
       // المفتاح بييجي في الهيدر مش في اللينك: اللينك بيتسجل في اللوجات وهستوري الشل وأي بروكسي في النص
@@ -235,8 +298,8 @@ export default {
         return new Response('forbidden', { status: 403 });
       }
       try {
-        const result = await syncCoupons(env);
-        return Response.json({ ok: true, ...result });
+        const data = await refreshOffers(env);
+        return Response.json({ ok: true, coupons: data.coupons.length, updated: data.updated });
       } catch (e) {
         return Response.json({ ok: false, error: e.message }, { status: 500 });
       }
