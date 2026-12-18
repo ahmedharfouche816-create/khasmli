@@ -71,6 +71,7 @@
       ? '<img src="' + esc(c.image) + '" alt="" loading="lazy" style="width:100%;height:clamp(96px,12.1vw,232px);object-fit:contain">'
       : MARK;
     var cur = esc(c.currency || '');
+    var store = c.store && c.store.name ? '<div class="store">' + esc(c.store.name) + '</div>' : '';
     var price = c.price ? '<div class="price" dir="ltr">' + esc(c.price) + ' <small>' + cur + '</small></div>' : '';
     var old = c.old_price ? '<div class="old" dir="ltr">' + esc(c.old_price) + ' ' + cur + '</div>' : '';
     var note = [];
@@ -86,7 +87,7 @@
       ? '<a class="buy" href="' + esc(link) + '" target="_blank" rel="nofollow sponsored noopener" data-code="' + esc(c.code) + '" data-link="' + esc(link) + '" data-id="' + esc(c.id) + '" ' +
         'title="انسخ الكود وافتح المتجر في تابل جديد" aria-label="انسخ الكود وافتح المتجر">' + ICO.ext + 'انسخ الكود واشترِ</a>'
       : '<a class="buy" href="' + esc(link) + '" target="_blank" rel="nofollow sponsored noopener">افتح المتجر</a>';
-    return '<div class="prod">' + badge + media + '<h3>' + esc(c.title || '') + '</h3>' + price + old + codeRow + buy + '</div>';
+    return '<div class="prod">' + badge + media + '<h3>' + esc(c.title || '') + '</h3>' + store + price + old + codeRow + buy + '</div>';
   }
 
   var ICOLS = ['#f4793b', '#1f7fd0', '#7c4dcc', '#0f9d58', '#c2410c', '#0e7490'];
@@ -133,7 +134,10 @@
     var rs = document.getElementById('rs');
     var empty = document.getElementById('empty');
 
-    var shown = q ? real.filter(function (c) { return String(c.title || '').indexOf(q) > -1; }) : real;
+    var shown = q ? real.filter(function (c) {
+      var hay = String(c.title || '') + ' ' + (c.store && c.store.name ? c.store.name : '');
+      return hay.indexOf(q) > -1;
+    }) : real;
 
     if (grid) grid.innerHTML = shown.map(function (c) { return card(c, meta); }).join('');
     if (rail) rail.innerHTML = real.slice(0, 5).map(railItem).join('');
@@ -169,17 +173,34 @@
     fetchAndRender(meta, q);
   }
 
-  var LAST = { meta: null, list: [] };
+  var LAST = { meta: null, list: [], source: '' };
+
+  /* ترتيب المصادر: الـ Worker (/offers) ثم الملف الثابت coupons.json ثم الحالة الفاضية */
+  function loadData() {
+    var worker = (body.getAttribute('data-worker') || '').replace(/\/$/, '');
+    var urls = [];
+    if (worker) urls.push(worker + '/offers');
+    urls.push(src);
+    return urls.reduce(function (p, u) {
+      return p.catch(function () {
+        return fetch(u, { cache: 'no-store' }).then(function (r) {
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.json();
+        });
+      });
+    }, Promise.reject(new Error('start')));
+  }
+
   function fetchAndRender(meta, q) {
     if (meta) { render(meta, LAST.list, q); return; }
-    fetch(src, { cache: 'no-cache' })
-      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+    loadData()
       .then(function (data) {
         LAST.meta = data || {};
         LAST.list = (data && data.coupons) || [];
+        LAST.source = (data && data.source) || 'static';
         render(LAST.meta, LAST.list, q || '');
       })
-      .catch(function () { render({}, [], ''); });
+      .catch(function () { LAST.source = 'empty'; render({}, [], ''); });
   }
 
   document.addEventListener('click', function (e) {
