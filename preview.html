@@ -1,93 +1,65 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>معاينة تصميم | خصملي</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>معاينة تصميم - عروضك اليومية</title>
 <meta name="description" content="معاينة تصميم ببيانات أمثلة.">
 <link rel="canonical" href="https://ahmedharfouche816-create.github.io/khasmli/preview.html">
-<meta property="og:title" content="معاينة تصميم | خصملي">
-<meta property="og:description" content="معاينة تصميم ببيانات أمثلة.">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="ar_EG">
-<meta name="theme-color" content="#d33a2c">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
 <meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-<body data-category="" data-source="preview.json">
-  <header class="site-head wrap">
-    <a class="brand" href="index.html"><svg class="mark" viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#d33a2c"/><path d="M11 15h18l-1.6 15H12.6z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M15.5 15v-2.6a4.5 4.5 0 0 1 9 0V15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><span>خصملي</span></a>
-    <button class="theme-btn" id="theme-btn" type="button" aria-label="الوضع الليلي">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-    </button>
-    <nav>
-      <a href="index.html#coupons">الكوبونات</a>
-      <a href="index.html#categories">الأقسام</a>
-      <a href="articles.html">مقالات</a>
-    </nav>
-  </header>
-  <main class="wrap">
-    <div class="preview-bar"><b>معاينة تصميم</b> — البيانات دي أمثلة، ومفيش كود هنا شغال</div>
-    <section class="band">
-      <h1>كوبونات علي إكسبريس</h1>
-      <form class="search" id="paste-form" novalidate>
-        <input id="paste-url" type="text" autocomplete="off" placeholder="ابحث باسم المنتج أو الصق لينك المنتج">
-        <button type="submit" aria-label="ابحث">ابحث</button>
-      </form>
-      <p class="paste-msg" id="paste-msg" role="status"></p>
-      <div class="chips" id="chips" hidden></div>
-    </section>
+<body data-source="preview.json">
+<div class="stage">
+<div class="wrap">
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 46 50"><path d="M14 18v-4a9 9 0 0 1 18 0v4" fill="none" stroke="#f2531d" stroke-width="3.5" stroke-linecap="round"/><rect x="4" y="18" width="38" height="30" rx="5" fill="#f2531d"/><circle cx="33" cy="37" r="9" fill="#ff8a4d" stroke="#fff" stroke-width="2"/><text x="33" y="41" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">%</text></svg>
+    <div><b>عروضك اليومية</b><span>علي إكسبريس</span></div>
+  </div>
+  <nav><a href="index.html">الرئيسية</a><i>|</i><a href="index.html#coupons">الكوبونات</a><i>|</i><a href="index.html#categories">الفئات</a><i>|</i><a href="articles.html">المدونة</a><i>|</i><a href="disclosure.html">تواصل</a></nav>
+  <div class="tools">
+    <button class="mode" id="mode" type="button" aria-label="الوضع الليلي" title="الوضع الليلي"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/><path d="M5 3v4M3 5h4"/></svg></button>
+  </div>
+</header>
 
-    <div class="cols" id="cols">
-      <section class="main">
-        <div class="main-head"><h2>عروض وأكواد</h2></div>
-        <div class="grid" id="grid"></div>
-        <div class="empty" id="grid-empty">
-          <h3>مفيش كوبون متأكد النهاردة</h3>
-          <p>أول ما ينزل كود هنكتبه هنا.</p>
-          <a class="ghost" href="art-apply-code.html">إزاي تستخدم الكود</a>
-        </div>
-      </section>
+<div class="preview-bar"><b>معاينة تصميم</b> — البيانات دي أمثلة، ومفيش كود هنا شغال</div>
+<section class="hero">
+  <h1>أفضل كوبونات وعروض علي إكسبريس محدثة يومياً</h1>
+  <p>ابحث عن أي منتج واحصل على أفضل سعر مع الكوبونات المناسبة قبل الشراء</p>
+  <div class="search">
+    <input id="q" type="text" placeholder="ابحث عن المنتج بالاسم أو الصق رابط المنتج هنا...">
+    <button id="go" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>بحث</button>
+  </div>
+  <div class="chips" style="display:none"></div>
+</section>
 
-      <aside class="side">
-        <div class="side-head">
-          <h2>كوبونات النهاردة</h2>
-          <span class="meta" data-updated></span>
-        </div>
-        <div class="mini" id="codes"></div>
-        <div class="tip">
-          <b>نصيحة اليوم</b>
-          <p>الكود بيتحسب قبل الدفع في صفحة تأكيد الطلب. لو الإجمالي مبيتغيّرش، الكود ماتقبلش، حتى لو مفيش رسالة خطأ.</p>
-        </div>
-      </aside>
+<main>
+  <section class="results" id="coupons">
+    <div class="rh"><h2 id="rt">أحدث العروض</h2><small id="rs"></small></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <b>مفيش كوبون متأكد النهاردة</b>
+      <p>أول ما ينزل كود متأكد هيظهر هنا، والمنتهي بيتشال لوحده.</p>
     </div>
-
-    <section class="sec" id="categories">
-      <div class="sec-head"><h2>الأقسام</h2></div>
-    <div class="cats">
-      <a class="cat" href="cat-phones.html"><b>موبايلات وإكسسوارات</b></a>
-      <a class="cat" href="cat-home.html"><b>البيت والمطبخ</b></a>
-      <a class="cat" href="cat-tools.html"><b>عدد وأدوات</b></a>
-      <a class="cat" href="cat-beauty.html"><b>مكياج وعناية</b></a>
-      <a class="cat" href="cat-watches.html"><b>ساعات</b></a>
-      <a class="cat" href="cat-sports.html"><b>رياضة ولياقة</b></a>
-      <a class="cat" href="cat-kids.html"><b>أطفال ولعب</b></a>
-      <a class="cat" href="cat-car.html"><b>إكسسوارات العربية</b></a>
-    </div>
-    </section>
-  </main>
-  <footer class="site-foot">
-    <div class="foot-links">
-      <a href="index.html">الرئيسية</a>
-      <a href="articles.html">مقالات</a>
-      <a href="disclosure.html">الإفصاح</a>
-      <a href="disclosure.html">الخصوصية</a>
-    </div>
-    <p class="disclosure">الموقع بياخد عمولة على المشتريات من لينكاته، من غير ما تدفع أكتر.</p>
-    <p class="foot-meta">© 2026 خصملي · <span data-updated></span></p>
-  </footer>
-  <script src="app.js" defer></script>
+  </section>
+  <aside>
+    <h2>الكوبونات المحدثة اليوم</h2>
+    <div id="rail"></div>
+    <div class="tip"><b>نصيحة اليوم</b><p>الصق رابط المنتج من علي إكسبريس لنعرض لك أفضل كوبون وسعر الآن</p><div>💡</div></div>
+  </aside>
+</main>
+</div>
+<footer>
+  <span>عروضك اليومية © 2026</span>
+  <span id="categories">من نحن<i>|</i><a href="disclosure.html">سياسة الخصوصية</a><i>|</i><a href="disclosure.html">الإفصاح</a><i>|</i><a href="articles.html">المقالات</a></span>
+</footer>
+<footer style="margin-top:6px"><span style="font-weight:600;color:var(--muted)">الموقع بياخد عمولة على المشتريات من لينكاته، من غير ما تدفع أكتر.</span></footer>
+</div>
+<div class="toast" id="toast">تم نسخ الكوبون ✔</div>
+<script src="app.js" defer></script>
 </body>
 </html>
