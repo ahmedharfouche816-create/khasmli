@@ -14,7 +14,7 @@
  * مفيش سعر مخترع ولا خصم محسوب غير الفرق الحقيقي بين السعرين.
  */
 
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import https from 'node:https';
 import http from 'node:http';
 import { StringDecoder } from 'node:string_decoder';
@@ -166,7 +166,11 @@ function get(url, onChunk, timeoutMs) {
 }
 
 async function main() {
-  const raw = process.env.ADMITAD_FEED_URLS || '';
+  let raw = process.env.ADMITAD_FEED_URLS || '';
+  if (!raw.trim()) {
+    try { raw = readFileSync(new URL('./feeds.txt', import.meta.url), 'utf8'); }
+    catch (e) { raw = ''; }
+  }
   const feeds = raw.split('\n').map(s => s.trim()).filter(Boolean)
     .map(line => { const parts = line.split('|'); return parts.length > 1 ? parts[parts.length - 1].trim() : parts[0].trim(); })
     .filter(u => /^https?:\/\//.test(u));
