@@ -44,7 +44,16 @@
 
   <div class="bar-row">
     <h2 id="title">أحدث المنتجات</h2>
-    <span class="muted" id="meta"></span>
+    <div class="bar-tools">
+      <span class="muted" id="meta"></span>
+      <label class="sort"><span>ترتيب</span>
+        <select id="sort" aria-label="ترتيب المنتجات">
+          <option value="saving">أكبر توفير</option>
+          <option value="cheap">الأرخص</option>
+          <option value="expensive">الأغلى</option>
+        </select>
+      </label>
+    </div>
   </div>
 
   <div class="grid" id="grid" aria-live="polite"></div>
