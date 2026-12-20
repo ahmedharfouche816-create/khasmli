@@ -136,6 +136,7 @@ button{font:inherit;cursor:pointer}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .cta:hover{filter:brightness(.94)}
+.cta .lbl-short{display:none}
 
 /* ===== states ===== */
 .state{border:1px dashed var(--line);border-radius:var(--radius);padding:34px 20px;text-align:center;margin:10px 0}
@@ -164,7 +165,9 @@ button{font:inherit;cursor:pointer}
 }
 @media(max-width:560px){
   .head-row{flex-wrap:wrap}
-  .cta{font-size:12px;padding:9px 4px}
+  .cta{font-size:12.5px;padding:9px 4px}
+  .cta .lbl-full{display:none}
+  .cta .lbl-short{display:inline}
   .search{order:3;flex-basis:100%}
   .hero{padding-top:18px}
   .hero h1{font-size:21px}
