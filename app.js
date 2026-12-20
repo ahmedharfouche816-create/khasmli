@@ -5,7 +5,19 @@
 
   var PAGE = 24;
   var EAGER = /(?:^|[?&])eager=1/.test(location.search);
-  var state = { index: null, cat: '', q: '', items: [], shown: 0, cache: {} };
+  var state = { index: null, cat: '', q: '', sort: 'saving', items: [], shown: 0, cache: {} };
+
+  function sortItems(items, mode) {
+    var arr = items.slice();
+    var saving = function (p) { return p.o && p.o > p.p ? p.o - p.p : 0; };
+    if (mode === 'cheap') arr.sort(function (a, b) { return a.p - b.p; });
+    else if (mode === 'expensive') arr.sort(function (a, b) { return b.p - a.p; });
+    else arr.sort(function (a, b) {
+      var fa = a.p >= 5 ? 1 : 0, fb = b.p >= 5 ? 1 : 0;
+      return (fb - fa) || (saving(b) - saving(a)) || (a.p - b.p);
+    });
+    return arr;
+  }
 
   /* ---------- theme ---------- */
   var root = document.documentElement;
@@ -162,7 +174,7 @@
     var grid = document.getElementById('grid');
     var more = document.getElementById('more');
     var stateBox = document.getElementById('state');
-    var items = state.items;
+    var items = sortItems(state.items, state.sort);
 
     if (!items.length) {
       grid.innerHTML = '';
@@ -277,6 +289,20 @@
     var params = new URLSearchParams(location.search);
     state.cat = params.get('cat') || '';
     state.q = (params.get('q') || '').trim();
+    var sortParam = params.get('sort');
+    if (sortParam === 'cheap' || sortParam === 'expensive' || sortParam === 'saving') state.sort = sortParam;
+
+    var sortSel = document.getElementById('sort');
+    if (sortSel) {
+      sortSel.value = state.sort;
+      sortSel.addEventListener('change', function () {
+        state.sort = sortSel.value;
+        var u = new URL(location.href);
+        u.searchParams.set('sort', state.sort);
+        history.replaceState(null, '', u.toString());
+        paint(true);
+      });
+    }
 
     var form = document.getElementById('search-form');
     var input = document.getElementById('q');
