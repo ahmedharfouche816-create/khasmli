@@ -1,6 +1,5 @@
-name: تحديث الكوبونات
+name: تحديث الكوبونات والمنتجات
 
-# مرة كل يوم الساعة 4 UTC (6 الصبح بتوقيت القاهرة)، أو يدوي من تبويب Actions
 on:
   schedule:
     - cron: '0 4 * * *'
@@ -16,6 +15,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: تنزيل الريبو
         uses: actions/checkout@v4
@@ -26,24 +26,25 @@ jobs:
           node-version: '20'
 
       - name: سحب الكوبونات من Admitad
+        continue-on-error: true
         env:
           ADMITAD_CLIENT_ID: ${{ secrets.ADMITAD_CLIENT_ID }}
           ADMITAD_CLIENT_SECRET: ${{ secrets.ADMITAD_CLIENT_SECRET }}
           ADMITAD_AD_SPACE_ID: ${{ secrets.ADMITAD_AD_SPACE_ID }}
         run: node scripts/sync-coupons.mjs
 
-      - name: سحب المنتجات من خلاصات Admitad
+      - name: سحب منتجات علي إكسبريس من الخلاصات
         env:
           ADMITAD_FEED_URLS: ${{ secrets.ADMITAD_FEED_URLS }}
-        run: node scripts/sync-products.mjs
+        run: node --max-old-space-size=4096 scripts/sync-products.mjs
 
       - name: حفظ الملفات لو اتغيرت
         run: |
           git config user.name "khasmli-bot"
           git config user.email "bot@users.noreply.github.com"
-          if [ -n "$(git status --porcelain coupons.json products.json)" ]; then
-            git add coupons.json products.json
-            git commit -m "coupons: تحديث تلقائي"
+          if [ -n "$(git status --porcelain coupons.json data)" ]; then
+            git add coupons.json data
+            git commit -m "تحديث تلقائي: منتجات وكوبونات"
             git push
           else
             echo "ما اتغيرش حاجة"
