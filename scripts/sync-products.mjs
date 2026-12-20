@@ -67,7 +67,7 @@ function categoryOfTitle(title) {
 
 
 /* بوّابة على اسم المنتج نفسه: القسم لازم يبان في الاسم، مش بس في فئة الخلاصة */
-const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit)\b/i;
+const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit|drill|screwdriver|wrench|pliers|clamp|hose |brush kit|sander|welding|pestle|curtain tape|bracket|hook )\b/i;
 
 const TITLE_GATE = {
   electronics: /\b(phone|laptop|tablet|earbuds?|earphones?|headphones?|headset|speaker|camera|monitor|keyboard|mouse|router|power bank|projector|drone|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|smartphone|soundbar|television)\b/i,
