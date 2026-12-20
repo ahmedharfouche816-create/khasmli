@@ -186,3 +186,12 @@ footer a:hover{text-decoration:underline}
 .rimg{width:100%;height:100%;object-fit:contain;display:block;padding:4px;border-radius:4px;background:#fff}
 .rtile{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;
   font-size:clamp(9px,.95vw,14px);line-height:1.2;text-align:center;border-radius:4px;padding:2px}
+
+/* كروت المنتجات: صورة المنتج الحقيقية وسعره من الخلاصة */
+.pcard .pimg{height:clamp(120px,14vw,230px);object-fit:contain}
+.pcard .tile{height:clamp(120px,14vw,230px)}
+.pmedia{display:block}
+.pcard h3.pt{white-space:normal;font-size:clamp(11px,1.05vw,17px);line-height:1.45;margin-top:10px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+#products-sec{margin-top:clamp(14px,1.6vw,28px)}
+#products-sec[hidden]{display:none}
