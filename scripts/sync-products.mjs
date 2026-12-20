@@ -20,7 +20,9 @@ import http from 'node:http';
 import { StringDecoder } from 'node:string_decoder';
 
 const CAP_PER_CATEGORY = 48;      // عدد المنتجات المحفوظة لكل قسم
-const MAX_MS_PER_FEED = 45 * 60 * 1000; // سقف زمني لكل خلاصة
+const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
+const MAX_ROWS_PER_FEED = 250000;        // سقف صفوف لكل خلاصة
+const MAX_MS_TOTAL = 20 * 60 * 1000;     // سقف زمني للعملية كلها
 
 const CATEGORIES = [
   { slug: 'electronics', name: 'الإلكترونيات' },
@@ -65,7 +67,7 @@ function categoryOfTitle(title) {
 
 
 /* بوّابة على اسم المنتج نفسه: القسم لازم يبان في الاسم، مش بس في فئة الخلاصة */
-const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|replacement|accessories for|for raspberry|for arduino)\b/i;
+const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester)\b/i;
 
 const TITLE_GATE = {
   electronics: /\b(phone|laptop|tablet|earbuds?|earphones?|headphones?|headset|speaker|camera|monitor|keyboard|mouse|router|power bank|projector|drone|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|smartphone|soundbar|television)\b/i,
@@ -73,7 +75,7 @@ const TITLE_GATE = {
   home: /\b(curtain|rug|carpet|pillow|cushion|mattress|bedding|quilt|blanket|sofa|chair|table|desk|lamp|light|chandelier|vase|storage|organizer|kitchen|cookware|knife|pot|pan|cup|mug|plate|bowl|garden|hose|towel|bath|mat|tool|drill|saw|grinder|wrench|clamp|hardware|shelf|cabinet|mirror|clock)\b/i,
   watches: /\b(watch|watches|smartwatch|smart watch|bracelet|necklace|earrings?|jewelry|jewellery|ring|pendant|sunglasses|glasses|eyewear|brooch)\b/i,
   sports: /\b(dumbbell|yoga|resistance band|treadmill|bicycle|bike|fishing|tent|camping|basketball|football|soccer|jump rope|fitness|gym|swim|hiking|cycling|sport)\b/i,
-  beauty: /\b(makeup|cosmetic|lipstick|mascara|eyeliner|foundation|serum|cream|skincare|skin care|shampoo|hair|nail|perfume|fragrance|deodorant|toothbrush|razor|trimmer|epilator|beauty|lip gloss|mask)\b/i
+  beauty: /\b(lipstick|mascara|eyeliner|eyeshadow|foundation makeup|blush|concealer|makeup brush|makeup palette|cosmetic|skincare|skin care|face cream|eye cream|serum for face|facial serum|lotion|cleanser|moisturizer|shampoo|conditioner|hair mask|hair oil|hair dryer|hair straightener|curling iron|nail polish|nail gel|perfume|fragrance|deodorant|toothbrush|toothpaste|razor|shaving|trimmer|epilator|beauty device|lip gloss|face mask|body lotion|hand cream)\b/i
 };
 
 function gateOk(slug, title) {
@@ -120,6 +122,14 @@ function makeParser(onRow) {
 /* ---------- عيّنة موزعة على الملف كله ---------- */
 const buckets = new Map(); // slug -> {seen, items[]}
 for (const c of CATEGORIES) buckets.set(c.slug, { seen: 0, items: [] });
+
+function allFilled() {
+  for (const c of CATEGORIES) {
+    const b = buckets.get(c.slug);
+    if (!b || b.items.length < CAP_PER_CATEGORY) return false;
+  }
+  return true;
+}
 
 function offer(slug, item) {
   const b = buckets.get(slug);
@@ -171,7 +181,7 @@ function rowToItem(cols) {
   };
 }
 
-function get(url, onChunk, timeoutMs) {
+function get(url, onChunk, timeoutMs, shouldStop) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith('https:') ? https : http;
     const req = lib.get(url, {
@@ -182,7 +192,10 @@ function get(url, onChunk, timeoutMs) {
       let done = false;
       const finish = (err) => { if (done) return; done = true; resolve(err || null); };
       const timer = setTimeout(() => { req.destroy(); finish(new Error('timeout')); }, timeoutMs);
-      res.on('data', chunk => { try { onChunk(chunk); } catch (e) { /* keep streaming */ } });
+      res.on('data', chunk => {
+        try { onChunk(chunk); } catch (e) { /* keep streaming */ }
+        if (shouldStop && shouldStop()) { try { req.destroy(); } catch (e) {} finish(null); }
+      });
       res.on('end', () => { clearTimeout(timer); finish(null); });
       res.on('error', e => { clearTimeout(timer); finish(e); });
       res.on('aborted', () => { clearTimeout(timer); finish(new Error('aborted')); });
@@ -208,23 +221,30 @@ async function main() {
   }
 
   let total = 0;
+  const startedAt = Date.now();
   const diag = [];
   for (const url of feeds) {
+    if (allFilled()) { diag.push({ feed: url.split('feed_id=')[1] || url, rows: 0, err: 'skipped: all categories full' }); continue; }
+    if (Date.now() - startedAt > MAX_MS_TOTAL) { diag.push({ feed: url.split('feed_id=')[1] || url, rows: 0, err: 'skipped: total time budget spent' }); continue; }
     let rows = 0;
+    let stop = false;
     const parser = makeParser(cols => {
+      if (stop) return;
       if (rows === 0) { rows++; return; } // سطر العناوين
       rows++;
       const r = rowToItem(cols);
       if (r) offer(r.slug, r.item);
       if (rows % 200000 === 0) console.log(`  ${rows} صف…`);
+      if (rows >= MAX_ROWS_PER_FEED) stop = true;
+      else if (rows % 5000 === 0 && allFilled()) stop = true;
     });
     console.log(`خلاصة: ${url.slice(0, 60)}…`);
     try {
-      const err = await get(url, chunk => parser.push(chunk), MAX_MS_PER_FEED);
+      const err = await get(url, chunk => parser.push(chunk), MAX_MS_PER_FEED, () => stop || allFilled() || (Date.now() - startedAt > MAX_MS_TOTAL));
       parser.end();
       if (err) console.log(`  اتقطعت: ${err.message} — بنكمل باللي اتقرا`);
       console.log(`  صفوف: ${rows}`);
-      diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: err ? String(err.message) : null });
+      diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: err ? String(err.message) : null, early: stop || allFilled() });
     } catch (e) {
       console.log(`  فشلت: ${e.message}`);
       diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: String(e.message) });
