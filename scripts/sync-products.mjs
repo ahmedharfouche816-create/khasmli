@@ -65,8 +65,10 @@ function categoryOfTitle(title) {
 
 
 /* بوّابة على اسم المنتج نفسه: القسم لازم يبان في الاسم، مش بس في فئة الخلاصة */
+const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|replacement|accessories for|for raspberry|for arduino)\b/i;
+
 const TITLE_GATE = {
-  electronics: /\b(phone|laptop|tablet|earbud|earphone|headphone|headset|charger|cable|speaker|camera|monitor|keyboard|mouse|router|ssd|hdd|hard drive|power bank|projector|drone|usb|hdmi|adapter|tv|television|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|battery)\b/i,
+  electronics: /\b(phone|laptop|tablet|earbuds?|earphones?|headphones?|headset|speaker|camera|monitor|keyboard|mouse|router|power bank|projector|drone|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|smartphone|soundbar|television)\b/i,
   apparel: /\b(dress|shirt|t-shirt|tee|blouse|hoodie|sweater|jacket|coat|pants|trousers|jeans|shorts|skirt|suit|underwear|bra|socks?|shoes?|sneakers?|boots|sandals|slippers|bag|handbag|backpack|purse|wallet|scarf|hijab|cap|hat|gloves|leggings|swimwear|uniform)\b/i,
   home: /\b(curtain|rug|carpet|pillow|cushion|mattress|bedding|quilt|blanket|sofa|chair|table|desk|lamp|light|chandelier|vase|storage|organizer|kitchen|cookware|knife|pot|pan|cup|mug|plate|bowl|garden|hose|towel|bath|mat|tool|drill|saw|grinder|wrench|clamp|hardware|shelf|cabinet|mirror|clock)\b/i,
   watches: /\b(watch|watches|smartwatch|smart watch|bracelet|necklace|earrings?|jewelry|jewellery|ring|pendant|sunglasses|glasses|eyewear|brooch)\b/i,
@@ -75,8 +77,11 @@ const TITLE_GATE = {
 };
 
 function gateOk(slug, title) {
+  const t = String(title || '');
   const re = TITLE_GATE[slug];
-  return !!re && re.test(String(title || ''));
+  if (!re || !re.test(t)) return false;
+  if (OFF_TOPIC.test(t) && slug !== 'home') return false;
+  return true;
 }
 
 /* ---------- CSV parser (سيمي-كولون مع علامات تنصيص) ---------- */
@@ -227,7 +232,7 @@ async function main() {
     total += rows;
   }
 
-  writeOutput(diag);
+  await writeOutput(diag);
   console.log(`خلصنا. صفوف: ${total}`);
 }
 
@@ -246,7 +251,36 @@ function writeEmpty() {
   }
 }
 
-function writeOutput(diag) {
+function checkImage(url) {
+  return new Promise((resolve) => {
+    const lib = url.startsWith('https:') ? https : http;
+    let done = false;
+    const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+    try {
+      const req = lib.get(url, { headers: { 'User-Agent': 'Mozilla/5.0 khasmli-bot' }, timeout: 12000 }, res => {
+        const ok = res.statusCode === 200 && /^image\//i.test(res.headers['content-type'] || '');
+        res.destroy();
+        finish(ok);
+      });
+      req.on('error', () => finish(false));
+      req.on('timeout', () => { req.destroy(); finish(false); });
+      setTimeout(() => { try { req.destroy(); } catch (e) {} finish(false); }, 14000);
+    } catch (e) { finish(false); }
+  });
+}
+
+async function keepGoodImages(items) {
+  const out = [];
+  const CONC = 8;
+  for (let i = 0; i < items.length; i += CONC) {
+    const slice = items.slice(i, i + CONC);
+    const oks = await Promise.all(slice.map(x => checkImage(x.i)));
+    slice.forEach((x, k) => { if (oks[k]) out.push(x); });
+  }
+  return out;
+}
+
+async function writeOutput(diag) {
   mkdirSync('data', { recursive: true });
   const updated = new Date().toISOString();
   let total = 0;
@@ -255,9 +289,14 @@ function writeOutput(diag) {
     const b = buckets.get(c.slug);
     // الأرخص الأول داخل القسم، عشان الصفحة تبدأ بحاجة مفيدة
     const seen = new Set();
-    const items = b.items
+    const saving = (x) => (x.o && x.o > x.p ? x.o - x.p : 0);
+    const itemsRaw = b.items
       .filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; })
-      .sort((x, y) => x.p - y.p);
+      .sort((x, y) => {
+        const floor = (v) => (v.p >= 5 ? 1 : 0);
+        return (floor(y) - floor(x)) || (saving(y) - saving(x)) || (x.p - y.p);
+      });
+    const items = await keepGoodImages(itemsRaw);
     total += items.length;
     cats.push({ slug: c.slug, name: c.name, count: items.length, file: `data/cat-${c.slug}.json` });
     writeFileSync(`data/cat-${c.slug}.json`, JSON.stringify({ slug: c.slug, name: c.name, updated, items }));
