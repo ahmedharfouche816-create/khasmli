@@ -182,6 +182,7 @@ async function main() {
   }
 
   let total = 0;
+  const diag = [];
   for (const url of feeds) {
     let rows = 0;
     const parser = makeParser(cols => {
@@ -197,17 +198,20 @@ async function main() {
       parser.end();
       if (err) console.log(`  اتقطعت: ${err.message} — بنكمل باللي اتقرا`);
       console.log(`  صفوف: ${rows}`);
+      diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: err ? String(err.message) : null });
     } catch (e) {
       console.log(`  فشلت: ${e.message}`);
+      diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: String(e.message) });
     }
     total += rows;
   }
 
-  writeOutput();
+  writeOutput(diag);
   console.log(`خلصنا. صفوف: ${total}`);
 }
 
 function writeEmpty() {
+  // لو مفيش خلاصات أصلاً
   mkdirSync('data', { recursive: true });
   const index = {
     updated: new Date().toISOString(),
@@ -221,7 +225,7 @@ function writeEmpty() {
   }
 }
 
-function writeOutput() {
+function writeOutput(diag) {
   mkdirSync('data', { recursive: true });
   const updated = new Date().toISOString();
   let total = 0;
@@ -238,7 +242,7 @@ function writeOutput() {
     writeFileSync(`data/cat-${c.slug}.json`, JSON.stringify({ slug: c.slug, name: c.name, updated, items }));
     console.log(`  ${c.name}: ${items.length} (شاف ${b.seen})`);
   }
-  writeFileSync('data/index.json', JSON.stringify({ updated, currency: 'USD', total, categories: cats }));
+  writeFileSync('data/index.json', JSON.stringify({ updated, currency: 'USD', total, categories: cats, diag: diag || [] }));
 }
 
 main().catch(e => { console.error(e); process.exit(1); });
