@@ -1,152 +1,240 @@
 /**
- * خصملي — سحب المنتجات من خلاصات Admitad (Product Feeds) وكتابة products.json
+ * عروضك اليومية — سحب منتجات علي إكسبريس من خلاصات Admitad وكتابة ملفات data/
  *
- * الخلاصات بتتقرا من سر الريبو ADMITAD_FEED_URLS، سطر لكل خلاصة بالشكل:
- *   اسم المتجر|اللينك
- * اللينك هو اللي بيتولّد من لوحة Admitad: Product Feeds → اختار البرنامج والخلاصة → Generate.
+ * الخلاصات في سر الريبو ADMITAD_FEED_URLS، سطر لكل خلاصة:
+ *   https://export.admitad.com/...
+ * أو سطر بالشكل: اسم|اللينك
  *
- * كل حاجة هنا من الخلاصة نفسها: الاسم، الصورة، السعر، ولينك المنتج المتتبع.
- * مفيش منتج مخترع ولا صورة من عندنا. لو خلاصة رجعت فاضية، المتجر بيتشال.
+ * الخلاصة سيمي-كولون (;) والأعمدة:
+ *   id;name;url;category;currencyId;param;picture;oldprice;price
+ *
+ * الملفات كبيرة (مئات الآلاف من الصفوف)، فبنقراها كـ stream وبناخد عينة
+ * موزعة على الملف كله (reservoir sampling) لكل قسم، مش أول صفحة منه.
+ * كل حاجة من الخلاصة نفسها: الاسم، السعر، السعر القديم، الصورة، ولينك التتبع.
+ * مفيش سعر مخترع ولا خصم محسوب غير الفرق الحقيقي بين السعرين.
  */
 
-const MAX_PER_STORE = 20;
-const MAX_TOTAL = 60;
-const MAX_BYTES = 14 * 1024 * 1024;
+import { writeFileSync, mkdirSync } from 'node:fs';
+import https from 'node:https';
+import http from 'node:http';
+import { StringDecoder } from 'node:string_decoder';
 
-const STORE_AR = {
-  geekbuying: 'جيك بايينج',
-  chicme: 'شيك مي',
-  stylewe: 'ستايل وي',
-  aliexpress: 'علي إكسبريس',
-  alibaba: 'علي بابا',
-  banggood: 'بانج جود'
-};
+const CAP_PER_CATEGORY = 48;      // عدد المنتجات المحفوظة لكل قسم
+const MAX_MS_PER_FEED = 45 * 60 * 1000; // سقف زمني لكل خلاصة
 
-function decode(s) {
-  return String(s || '')
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
+const CATEGORIES = [
+  { slug: 'electronics', name: 'الإلكترونيات' },
+  { slug: 'apparel',     name: 'الأزياء' },
+  { slug: 'home',        name: 'المنزل والحديقة' },
+  { slug: 'watches',     name: 'الساعات والإكسسوارات' },
+  { slug: 'sports',      name: 'الرياضة' },
+  { slug: 'beauty',      name: 'الجمال والعناية' }
+];
+
+/* ترتيب القواعد مهم: أول قسم يطابق كلمة من عنوان الفئة في الخلاصة بيكسب. */
+const RULES = [
+  ['beauty', /\b(beauty|makeup|cosmetic|skin ?care|skincare|hair|nail|perfume|fragrance|oral|personal care|shaving|razor|health)\b/i],
+  ['watches', /\b(watch|watches|jewel|jewelry|jewellery|eyewear|sunglass|glasses|bracelet|necklace|ring|earring|accessor)/i],
+  ['sports', /\b(sport|outdoor|fitness|bicycle|bike|camp|fishing|yoga|gym|hunting|cycling|swim)/i],
+  ['apparel', /\b(tops? & tees|apparel|cloth|dress|shirt|blouse|pants|trouser|jean|shoe|sneaker|boot|bag|handbag|backpack|jacket|coat|hoodie|sweater|skirt|suit|underwear|lingerie|sock|scarf|hat|cap|swimwear|uniform)\b/i],
+  ['home', /\b(home|decor|kitchen|dining|bar|garden|furniture|bedding|bath|lighting|light|lamp|storage|curtain|rug|carpet|pillow|cushion|mattress|bed|table|chair|sofa|tool|tools|hardware|pet|flower|plant|stroller)\b/i],
+  ['electronics', /\b(phone|mobile|tablet|computer|laptop|consumer electronic|electronic|electrical|earphone|headphone|headset|earbud|speaker|camera|tv|television|monitor|charger|cable|adapter|case|cover|keyboard|mouse|router|smart|drone|game|console|audio|video|power bank|battery|component)\b/i]
+];
+
+function categoryOf(feedCategory) {
+  const s = String(feedCategory || '');
+  for (const [slug, re] of RULES) if (re.test(s)) return slug;
+  return null; // مش بنحط حاجة في قسم غلط
 }
 
-function tag(block, name) {
-  const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, 'i').exec(block);
-  return m ? decode(m[1].replace(/<!\[CDATA\[|\]\]>/g, '')) : '';
+/* لو فئة الخلاصة مش معروفة، بنصنّف من اسم المنتج نفسه */
+const TITLE_RULES = [
+  ['beauty', /\b(makeup|lipstick|mascara|eyeliner|foundation|serum|cream for face|face cream|skincare|shampoo|hair dryer|hair straightener|curling iron|nail polish|perfume|deodorant|toothbrush|razor|trimmer|epilator)\b/i],
+  ['watches', /\b(watch|watches|smartwatch|bracelet|necklace|earrings?|ring for|jewelry|jewellery|sunglasses|eyeglasses|eyewear)\b/i],
+  ['sports', /\b(dumbbell|yoga mat|resistance band|treadmill|bicycle|cycling|fishing rod|tent for camping|sleeping bag|basketball|football|soccer|jump rope|gym gloves|fitness)\b/i],
+  ['apparel', /\b(dress|t-shirt|tee shirt|shirt|blouse|hoodie|sweatshirt|jacket|coat|pants|trousers|jeans|shorts|skirt|suit|underwear|bra|lingerie|socks?|sneakers?|shoes|boots|sandals|handbag|backpack|scarf|hijab)\b/i],
+  ['home', /\b(curtain|rug|carpet|pillow|cushion|mattress|bed sheet|bedding|quilt|sofa|chair|table lamp|wall lamp|chandelier|vase|storage box|organizer|kitchen|knife set|cookware|flower pot|garden|hose|towel|bath mat)\b/i],
+  ['electronics', /\b(earbuds|earphones?|headphones?|headset|bluetooth speaker|charger|power bank|usb cable|phone case|screen protector|smart ?watch band|laptop|keyboard|mouse pad|webcam|projector|camera|drone|router|ssd|hard drive|monitor)\b/i]
+];
+
+function categoryOfTitle(title) {
+  const s = String(title || '');
+  for (const [slug, re] of TITLE_RULES) if (re.test(s)) return slug;
+  return null;
 }
 
-function slugify(s) {
-  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
-
-async function download(url) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 120000);
-  try {
-    const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'khasmli-bot/1.0' } });
-    if (!res.ok) throw new Error(`feed ${res.status}`);
-    const reader = res.body.getReader();
-    const chunks = [];
-    let total = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      total += value.length;
-      if (total > MAX_BYTES) { ctrl.abort(); break; }
+/* ---------- CSV parser (سيمي-كولون مع علامات تنصيص) ---------- */
+function makeParser(onRow) {
+  let inQuotes = false, field = '', row = [];
+  const dec = new StringDecoder('utf8');
+  return {
+    push(chunk) {
+      if (typeof chunk !== 'string') chunk = dec.write(chunk);
+      for (let i = 0; i < chunk.length; i++) {
+        const ch = chunk[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (chunk[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+          } else field += ch;
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ';') {
+          row.push(field); field = '';
+        } else if (ch === '\n') {
+          row.push(field); field = '';
+          onRow(row); row = [];
+        } else if (ch !== '\r') {
+          field += ch;
+        }
+      }
+    },
+    end() {
+      const tail = dec.end();
+      if (tail) this.push(tail);
+      if (field || row.length) { row.push(field); onRow(row); row = []; field = ''; }
     }
-    const buf = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) { buf.set(c, off); off += c.length; }
-    return new TextDecoder('utf-8').decode(buf.subarray(0, off));
-  } finally {
-    clearTimeout(timer);
+  };
+}
+
+/* ---------- عيّنة موزعة على الملف كله ---------- */
+const buckets = new Map(); // slug -> {seen, items[]}
+for (const c of CATEGORIES) buckets.set(c.slug, { seen: 0, items: [] });
+
+function offer(slug, item) {
+  const b = buckets.get(slug);
+  if (!b) return;
+  b.seen++;
+  if (b.items.length < CAP_PER_CATEGORY) b.items.push(item);
+  else {
+    const j = Math.floor(Math.random() * b.seen);
+    if (j < CAP_PER_CATEGORY) b.items[j] = item;
   }
 }
 
-export function parseFeed(xml, storeSlug, storeName) {
-  const out = [];
-  const re = /<offer\b[^>]*>([\s\S]*?)<\/offer>/gi;
-  let m;
-  while ((m = re.exec(xml))) {
-    const block = m[1];
-    const name = tag(block, 'name');
-    const picture = tag(block, 'picture');
-    const url = tag(block, 'url');
-    const price = parseFloat(tag(block, 'price'));
-    const oldPrice = parseFloat(tag(block, 'oldprice'));
-    const currency = tag(block, 'currencyId') || 'USD';
-    const available = /available="(true|1)"/i.test(m[0]);
-    if (!name || !picture || !url || !isFinite(price) || price <= 0) continue;
-    if (!/^https?:\/\//i.test(picture) || !/^https?:\/\//i.test(url)) continue;
-    if (!available) continue;
-    out.push({
-      id: `${storeSlug}-${tag(block, 'id') || Math.abs(hash(name))}`,
-      title: name,
-      price: price.toFixed(2),
-      old_price: isFinite(oldPrice) && oldPrice > price ? oldPrice.toFixed(2) : '',
-      currency,
-      image: picture.replace(/^http:\/\//i, 'https://'),
-      url,
-      store: { name: storeName, slug: storeSlug }
+function rowToItem(cols) {
+  // id;name;url;category;currencyId;param;picture;oldprice;price
+  const id = (cols[0] || '').trim();
+  const name = (cols[1] || '').replace(/\s+/g, ' ').trim();
+  const url = (cols[2] || '').trim();
+  const feedCat = (cols[3] || '').trim();
+  const picture = (cols[6] || '').trim();
+  const oldRaw = (cols[7] || '').trim();
+  const priceRaw = (cols[8] || '').trim();
+
+  if (!id || !name || !url || !picture) return null;
+  if (!/^https?:\/\//.test(url) || !/^https?:\/\//.test(picture)) return null;
+  const price = Number(priceRaw);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const old = Number(oldRaw);
+  const oldOk = Number.isFinite(old) && old > price;
+
+  const slug = categoryOf(feedCat) || categoryOfTitle(name);
+  if (!slug) return null;
+
+  return {
+    slug,
+    item: {
+      id,
+      t: name.slice(0, 160),
+      p: Number(price.toFixed(2)),
+      o: oldOk ? Number(old.toFixed(2)) : 0,
+      i: picture.replace(/^http:\/\//, 'https://'),
+      u: url
+    }
+  };
+}
+
+function get(url, onChunk, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const lib = url.startsWith('https:') ? https : http;
+    const req = lib.get(url, {
+      headers: { 'User-Agent': 'khasmli-bot/1.0', 'Accept-Encoding': 'identity' },
+      timeout: 60000
+    }, res => {
+      if (res.statusCode !== 200) { reject(new Error(`HTTP ${res.statusCode}`)); res.resume(); return; }
+      let done = false;
+      const finish = (err) => { if (done) return; done = true; resolve(err || null); };
+      const timer = setTimeout(() => { req.destroy(); finish(new Error('timeout')); }, timeoutMs);
+      res.on('data', chunk => { try { onChunk(chunk); } catch (e) { /* keep streaming */ } });
+      res.on('end', () => { clearTimeout(timer); finish(null); });
+      res.on('error', e => { clearTimeout(timer); finish(e); });
+      res.on('aborted', () => { clearTimeout(timer); finish(new Error('aborted')); });
     });
-  }
-  return out;
-}
-
-function hash(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return h;
-}
-
-function sample(list, n) {
-  if (list.length <= n) return list;
-  const step = Math.floor(list.length / n);
-  const out = [];
-  for (let i = 0; i < list.length && out.length < n; i += step) out.push(list[i]);
-  return out;
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('socket timeout')); });
+  });
 }
 
 async function main() {
   const raw = process.env.ADMITAD_FEED_URLS || '';
-  const feeds = raw.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
-    const [name, url] = line.split('|');
-    return { name: (name || '').trim(), url: (url || '').trim() };
-  }).filter((f) => f.name && f.url);
+  const feeds = raw.split('\n').map(s => s.trim()).filter(Boolean)
+    .map(line => { const parts = line.split('|'); return parts.length > 1 ? parts[parts.length - 1].trim() : parts[0].trim(); })
+    .filter(u => /^https?:\/\//.test(u));
 
   if (!feeds.length) {
-    console.error('ADMITAD_FEED_URLS is empty - nothing to sync');
-    process.exit(1);
+    console.error('ADMITAD_FEED_URLS فاضي — مفيش خلاصات');
+    writeEmpty();
+    process.exit(0);
   }
 
-  const products = [];
-  const report = [];
-
-  for (const feed of feeds) {
-    const slug = slugify(feed.name);
+  let total = 0;
+  for (const url of feeds) {
+    let rows = 0;
+    const parser = makeParser(cols => {
+      if (rows === 0) { rows++; return; } // سطر العناوين
+      rows++;
+      const r = rowToItem(cols);
+      if (r) offer(r.slug, r.item);
+      if (rows % 200000 === 0) console.log(`  ${rows} صف…`);
+    });
+    console.log(`خلاصة: ${url.slice(0, 60)}…`);
     try {
-      const xml = await download(feed.url);
-      const parsed = parseFeed(xml, slug, STORE_AR[slug] || feed.name);
-      const picked = sample(parsed, MAX_PER_STORE);
-      products.push(...picked);
-      report.push(`${feed.name}: ${parsed.length} offers -> kept ${picked.length}`);
+      const err = await get(url, chunk => parser.push(chunk), MAX_MS_PER_FEED);
+      parser.end();
+      if (err) console.log(`  اتقطعت: ${err.message} — بنكمل باللي اتقرا`);
+      console.log(`  صفوف: ${rows}`);
     } catch (e) {
-      report.push(`${feed.name}: failed (${e.message})`);
+      console.log(`  فشلت: ${e.message}`);
     }
+    total += rows;
   }
 
-  const final = products.slice(0, MAX_TOTAL);
-  const data = { updated: new Date().toISOString(), products: final };
-
-  const fs = await import('node:fs/promises');
-  await fs.writeFile(new URL('../products.json', import.meta.url), JSON.stringify(data, null, 2) + '\n', 'utf8');
-
-  report.forEach((r) => console.log(r));
-  console.log(`products.json: ${final.length} products`);
+  writeOutput();
+  console.log(`خلصنا. صفوف: ${total}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch((e) => { console.error(e); process.exit(1); });
+function writeEmpty() {
+  mkdirSync('data', { recursive: true });
+  const index = {
+    updated: new Date().toISOString(),
+    currency: 'USD',
+    total: 0,
+    categories: CATEGORIES.map(c => ({ slug: c.slug, name: c.name, count: 0, file: `data/cat-${c.slug}.json` }))
+  };
+  writeFileSync('data/index.json', JSON.stringify(index));
+  for (const c of CATEGORIES) {
+    writeFileSync(`data/cat-${c.slug}.json`, JSON.stringify({ slug: c.slug, name: c.name, updated: index.updated, items: [] }));
+  }
 }
+
+function writeOutput() {
+  mkdirSync('data', { recursive: true });
+  const updated = new Date().toISOString();
+  let total = 0;
+  const cats = [];
+  for (const c of CATEGORIES) {
+    const b = buckets.get(c.slug);
+    // الأرخص الأول داخل القسم، عشان الصفحة تبدأ بحاجة مفيدة
+    const seen = new Set();
+    const items = b.items
+      .filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; })
+      .sort((x, y) => x.p - y.p);
+    total += items.length;
+    cats.push({ slug: c.slug, name: c.name, count: items.length, file: `data/cat-${c.slug}.json` });
+    writeFileSync(`data/cat-${c.slug}.json`, JSON.stringify({ slug: c.slug, name: c.name, updated, items }));
+    console.log(`  ${c.name}: ${items.length} (شاف ${b.seen})`);
+  }
+  writeFileSync('data/index.json', JSON.stringify({ updated, currency: 'USD', total, categories: cats }));
+}
+
+main().catch(e => { console.error(e); process.exit(1); });
