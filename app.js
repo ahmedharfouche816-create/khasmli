@@ -37,6 +37,39 @@
     return c.url || (meta && meta.fallback_url) || 'https://www.aliexpress.com/';
   }
 
+  /* تطبيع النص العربي: أ إ آ → ا، ة → ه، ى → ي، وبيشيل التشكيل والتطويل */
+  function norm(s) {
+    return String(s == null ? '' : s)
+      .toLowerCase()
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\u0624/g, '\u0648')
+      .replace(/\u0626/g, '\u064A')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* لون ثابت لكل متجر، بيتحسب من اسمه */
+  function tone(c) {
+    var s = String((c.store && (c.store.slug || c.store.name)) || 'store');
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return 'hsl(' + h + ' 52% 40%)';
+  }
+
+  /* صورة المتجر: https بس، ولو مش راضية تتحمل بنعرض بلاطة باسم المتجر بدل أيقونة مكسورة */
+  function mediaOf(c) {
+    var img = String(c.image || '').replace(/^http:\/\//i, 'https://');
+    var name = esc((c.store && c.store.name) || 'متجر');
+    var tile = '<span class="tile" style="background:' + tone(c) + '">' + name + '</span>';
+    if (!img) return tile;
+    return '<img class="pimg" src="' + esc(img) + '" alt="' + name + '" loading="lazy" ' +
+      'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+      '<span class="tile" style="display:none;background:' + tone(c) + '">' + name + '</span>';
+  }
+
   var lastOpen = {};
   function openOnce(id, link) {
     var now = Date.now();
@@ -66,10 +99,8 @@
   }
 
   function card(c, meta) {
-    var badge = c.discount ? '<span class="badge">' + esc(c.discount) + ' خصم</span>' : '';
-    var media = c.image
-      ? '<img src="' + esc(c.image) + '" alt="" loading="lazy" style="width:100%;height:clamp(96px,12.1vw,232px);object-fit:contain">'
-      : MARK;
+    var badge = c.discount ? '<span class="badge">خصم ' + esc(c.discount) + '</span>' : '';
+    var media = mediaOf(c);
     var cur = esc(c.currency || '');
     var store = c.store && c.store.name ? '<div class="store">' + esc(c.store.name) + '</div>' : '';
     var price = c.price ? '<div class="price" dir="ltr">' + esc(c.price) + ' <small>' + cur + '</small></div>' : '';
@@ -134,9 +165,10 @@
     var rs = document.getElementById('rs');
     var empty = document.getElementById('empty');
 
-    var shown = q ? real.filter(function (c) {
-      var hay = String(c.title || '') + ' ' + (c.store && c.store.name ? c.store.name : '');
-      return hay.indexOf(q) > -1;
+    var words = q ? norm(q).split(' ').filter(Boolean) : [];
+    var shown = words.length ? real.filter(function (c) {
+      var hay = norm([c.title || '', (c.store && c.store.name) || '', (c.store && c.store.slug) || '', c.code || ''].join(' '));
+      return words.every(function (w) { return hay.indexOf(w) > -1; });
     }) : real;
 
     if (grid) grid.innerHTML = shown.map(function (c) { return card(c, meta); }).join('');
@@ -146,7 +178,14 @@
       else rh.textContent = 'أحدث العروض' + (shown.length ? ' - ' + shown.length + ' عرض' : '');
     }
     if (rs) rs.textContent = meta && meta.updated ? 'تم التحديث ' + fmt(meta.updated) : '';
-    if (empty) empty.hidden = shown.length > 0;
+    if (empty) {
+      if (q && !shown.length) {
+        empty.innerHTML = '<b>مفيش نتيجة لكلمة «' + esc(q) + '»</b><p>جرّب اسم متجر أو كود أو جزء من عنوان العرض. المتاح دلوقتي: ' + real.length + ' عرض.</p>';
+      } else {
+        empty.innerHTML = '<b>مفيش كوبون متأكد النهاردة</b><p>أول ما ينزل كود متأكد هيظهر هنا، والمنتهي بيتشال لوحده.</p>';
+      }
+      empty.hidden = shown.length > 0;
+    }
     if (grid) grid.hidden = shown.length === 0;
     if (rail && !real.length) rail.innerHTML = '';
   }
