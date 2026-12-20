@@ -14,6 +14,8 @@
     try { localStorage.setItem('theme', t); } catch (e) {}
   }
   (function initTheme() {
+    var forced = new URLSearchParams(location.search).get('theme');
+    if (forced === 'dark' || forced === 'light') { applyTheme(forced); return; }
     var saved = null;
     try { saved = localStorage.getItem('theme'); } catch (e) {}
     if (saved === 'light' || saved === 'dark') { applyTheme(saved); return; }
