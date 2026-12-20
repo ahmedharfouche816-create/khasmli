@@ -159,3 +159,8 @@ footer a:hover{text-decoration:underline}
 /* اسم المتجر على الكارت (بيشتغل مع أي متجر، مش علي إكسبريس بس) */
 .store{text-align:center;font-size:clamp(10px,1vw,17px);color:var(--muted);margin-top:4px}
 .cp em .st{color:var(--muted)}
+
+/* صورة المتجر + بلاطة بديلة باسم المتجر لو الصورة مش راضية تتحمل */
+.pimg{width:100%;height:clamp(96px,12.1vw,232px);object-fit:contain;display:block}
+.tile{display:flex;align-items:center;justify-content:center;width:100%;height:clamp(96px,12.1vw,232px);
+  border-radius:10px;color:#fff;font-weight:800;font-size:clamp(15px,1.7vw,22px);text-align:center;padding:0 10px;line-height:1.3}
