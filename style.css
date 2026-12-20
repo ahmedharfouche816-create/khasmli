@@ -100,6 +100,9 @@ button{font:inherit;cursor:pointer}
 /* ===== section bar ===== */
 .bar-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:22px 0 12px}
 .bar-row h2{margin:0;font-size:17px;font-weight:700}
+.bar-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sort{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.sort select{font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
 .bar-row .muted{font-size:13px}
 
 /* ===== grid ===== */
