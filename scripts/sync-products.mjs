@@ -166,11 +166,10 @@ function get(url, onChunk, timeoutMs) {
 }
 
 async function main() {
-  let raw = process.env.ADMITAD_FEED_URLS || '';
-  if (!raw.trim()) {
-    try { raw = readFileSync(new URL('./feeds.txt', import.meta.url), 'utf8'); }
-    catch (e) { raw = ''; }
-  }
+  // ملف الخلاصات في الريبو هو المصدر الأول؛ السر لو موجود ومفيهوش حاجة بنستخدمه
+  let raw = '';
+  try { raw = readFileSync(new URL('./feeds.txt', import.meta.url), 'utf8'); } catch (e) { raw = ''; }
+  if (!raw.trim()) raw = process.env.ADMITAD_FEED_URLS || '';
   const feeds = raw.split('\n').map(s => s.trim()).filter(Boolean)
     .map(line => { const parts = line.split('|'); return parts.length > 1 ? parts[parts.length - 1].trim() : parts[0].trim(); })
     .filter(u => /^https?:\/\//.test(u));
