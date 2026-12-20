@@ -1,0 +1,45 @@
+name: تحديث الكوبونات
+
+# مرة كل يوم الساعة 4 UTC (6 الصبح بتوقيت القاهرة)، أو يدوي من تبويب Actions
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coupons-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: تنزيل الريبو
+        uses: actions/checkout@v4
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: سحب الكوبونات من Admitad
+        env:
+          ADMITAD_CLIENT_ID: ${{ secrets.ADMITAD_CLIENT_ID }}
+          ADMITAD_CLIENT_SECRET: ${{ secrets.ADMITAD_CLIENT_SECRET }}
+          ADMITAD_AD_SPACE_ID: ${{ secrets.ADMITAD_AD_SPACE_ID }}
+        run: node scripts/sync-coupons.mjs
+
+      - name: حفظ coupons.json لو اتغير
+        run: |
+          git config user.name "khasmli-bot"
+          git config user.email "bot@users.noreply.github.com"
+          if [ -n "$(git status --porcelain coupons.json)" ]; then
+            git add coupons.json
+            git commit -m "coupons: تحديث تلقائي"
+            git push
+          else
+            echo "coupons.json ما اتغيرش"
+          fi
