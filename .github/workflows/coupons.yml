@@ -32,14 +32,19 @@ jobs:
           ADMITAD_AD_SPACE_ID: ${{ secrets.ADMITAD_AD_SPACE_ID }}
         run: node scripts/sync-coupons.mjs
 
-      - name: حفظ coupons.json لو اتغير
+      - name: سحب المنتجات من خلاصات Admitad
+        env:
+          ADMITAD_FEED_URLS: ${{ secrets.ADMITAD_FEED_URLS }}
+        run: node scripts/sync-products.mjs
+
+      - name: حفظ الملفات لو اتغيرت
         run: |
           git config user.name "khasmli-bot"
           git config user.email "bot@users.noreply.github.com"
-          if [ -n "$(git status --porcelain coupons.json)" ]; then
-            git add coupons.json
+          if [ -n "$(git status --porcelain coupons.json products.json)" ]; then
+            git add coupons.json products.json
             git commit -m "coupons: تحديث تلقائي"
             git push
           else
-            echo "coupons.json ما اتغيرش"
+            echo "ما اتغيرش حاجة"
           fi
