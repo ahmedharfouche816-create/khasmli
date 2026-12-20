@@ -70,6 +70,67 @@
       '<span class="tile" style="display:none;background:' + tone(c) + '">' + name + '</span>';
   }
 
+  /* كلمات كل متجر: بنوع اللي بيبيعه فعلاً، عربي وإنجليزي، عشان البحث يفهم
+     «ملابس» و«أزياء» و«هدوم» و«fashion» كلهم يوصلوا لنفس المتاجر */
+  var STORE_WORDS = {
+    stylewe: 'ملابس أزياء هدوم فساتين موضة نسائي ملابيس لبس طقم clothing clothes fashion dress dresses women',
+    chicme: 'ملابس أزياء هدوم فساتين موضة نسائي ملابيس لبس طقم clothing clothes fashion dress dresses women',
+    geekbuying: 'إلكترونيات الكترونيات جادجتس أجهزة موبايلات لابتوب كمبيوتر شاشات كاميرات درون طيران ساعات ذكية electronics gadgets laptop computer camera drone',
+    banggood: 'إلكترونيات الكترونيات جادجتس أجهزة أدوات روبوت درون طيران ألعاب electronics gadgets tools robot drone',
+    aliexpress: 'متجر عام ماركت بليس كل حاجة اكسسوارات رخيص electronics marketplace general',
+    alibaba: 'جملة بالجملة موردين تجاري wholesale bulk suppliers',
+    trip: 'سفر فنادق طيران حجز تذاكر رحلات hotels flights travel booking',
+    klook: 'سفر أنشطة تذاكر جولات فعاليات ملاهي activities travel tickets tours',
+    kiwi: 'طيران رحلات تذاكر سفر flights travel',
+    nordvpn: 'برامج في بي إن أمان حماية إنترنت خصوصية vpn software security privacy',
+    surfshark: 'برامج في بي إن أمان حماية إنترنت خصوصية vpn software security privacy',
+    proton: 'برامج في بي إن بريد تخزين سحابي خصوصية vpn software mail privacy',
+    wondershare: 'برامج مونتاج فيديو بي دي إف تصميم software video editing pdf',
+    iherb: 'مكملات فيتامينات صحة عافية جمال عناية طبيعي supplements vitamins health beauty',
+    noon: 'متجر عام إلكترونيات بيت أزياء marketplace general'
+  };
+  var CAT_WORDS = {
+    beauty: 'جمال مكياج عناية بشرة عطور beauty makeup skincare',
+    home: 'بيت مطبخ أدوات منزلية home kitchen',
+    phones: 'موبايلات إلكترونيات هواتف phones electronics',
+    watches: 'ساعات watches',
+    sports: 'رياضة لياقة sports fitness',
+    kids: 'أطفال لعب ألعاب kids toys',
+    tools: 'أدوات عدد tools',
+    car: 'عربية سيارات car auto'
+  };
+
+  function storeWords(c) {
+    var slug = String((c.store && c.store.slug) || '');
+    var out = STORE_WORDS[slug] || '';
+    var name = norm((c.store && c.store.name) || '');
+    if (!out) {
+      for (var k in STORE_WORDS) {
+        if (name.indexOf(norm(k)) > -1 || k.indexOf(slug) > -1) { out = STORE_WORDS[k]; break; }
+      }
+    }
+    return out;
+  }
+
+  function searchHay(c) {
+    return norm([
+      c.title || '',
+      (c.store && c.store.name) || '',
+      (c.store && c.store.slug) || '',
+      c.code || '',
+      storeWords(c),
+      CAT_WORDS[c.category] || ''
+    ].join(' '));
+  }
+
+  /* كلمة البحث: بنقبلها زي ما هي، وكمان من غير «ال» التعريف */
+  function wordHit(hay, w) {
+    if (!w) return true;
+    if (hay.indexOf(w) > -1) return true;
+    if (w.length > 4 && w.slice(0, 2) === 'ال' && hay.indexOf(w.slice(2)) > -1) return true;
+    return false;
+  }
+
   var lastOpen = {};
   function openOnce(id, link) {
     var now = Date.now();
@@ -122,6 +183,16 @@
   }
 
   var ICOLS = ['#f4793b', '#1f7fd0', '#7c4dcc', '#0f9d58', '#c2410c', '#0e7490'];
+  /* صورة صغيرة في قائمة الكوبونات: لوجو المتجر اللي Admitad بترجعه، ولو مش موجود بلاطة باسمه */
+  function railThumb(c) {
+    var img = String(c.image || '').replace(/^http:\/\//i, 'https://');
+    var name = esc((c.store && c.store.name) || 'متجر');
+    if (!img) return '<span class="rtile" style="background:' + tone(c) + '">' + name + '</span>';
+    return '<img class="rimg" src="' + esc(img) + '" alt="' + name + '" loading="lazy" ' +
+      'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+      '<span class="rtile" style="display:none;background:' + tone(c) + '">' + name + '</span>';
+  }
+
   function railItem(c, i) {
     var note = [];
     if (c.min_spend) note.push(esc(c.min_spend));
@@ -129,8 +200,7 @@
     return '<div class="cp"><div><b>كوبون ' + esc(c.code || c.title || '') + '</b>' +
       '<p>' + esc(c.title || '') + '</p>' +
       '<em' + (c.expires ? '' : ' class="gr"') + '>' + (note.join(' · ') || 'محدث') + '</em></div>' +
-      '<div class="ic" style="background:' + ICOLS[i % ICOLS.length] + '">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16"/></svg></div></div>';
+      '<div class="ic" style="background:' + (c.image ? '#fff' : tone(c)) + '">' + railThumb(c) + '</div></div>';
   }
 
   function chips(real, meta) {
@@ -167,8 +237,8 @@
 
     var words = q ? norm(q).split(' ').filter(Boolean) : [];
     var shown = words.length ? real.filter(function (c) {
-      var hay = norm([c.title || '', (c.store && c.store.name) || '', (c.store && c.store.slug) || '', c.code || ''].join(' '));
-      return words.every(function (w) { return hay.indexOf(w) > -1; });
+      var hay = searchHay(c);
+      return words.every(function (w) { return wordHit(hay, w); });
     }) : real;
 
     if (grid) grid.innerHTML = shown.map(function (c) { return card(c, meta); }).join('');
@@ -180,7 +250,7 @@
     if (rs) rs.textContent = meta && meta.updated ? 'تم التحديث ' + fmt(meta.updated) : '';
     if (empty) {
       if (q && !shown.length) {
-        empty.innerHTML = '<b>مفيش نتيجة لكلمة «' + esc(q) + '»</b><p>جرّب اسم متجر أو كود أو جزء من عنوان العرض. المتاح دلوقتي: ' + real.length + ' عرض.</p>';
+        empty.innerHTML = '<b>مفيش نتيجة لكلمة «' + esc(q) + '»</b><p>جرّب نوع المنتج (ملابس، إلكترونيات، سفر، برامج) أو اسم متجر أو كود. المتاح دلوقتي: ' + real.length + ' عرض.</p>';
       } else {
         empty.innerHTML = '<b>مفيش كوبون متأكد النهاردة</b><p>أول ما ينزل كود متأكد هيظهر هنا، والمنتهي بيتشال لوحده.</p>';
       }
