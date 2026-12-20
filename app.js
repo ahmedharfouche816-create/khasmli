@@ -153,7 +153,7 @@
         '<div class="card-body">' +
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
-          '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">شوف على علي إكسبريس</a>' +
+          '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener"><span class="lbl-full">شوف على علي إكسبريس</span><span class="lbl-short">شوف المنتج</span></a>' +
         '</div>' +
       '</article>';
   }
