@@ -315,12 +315,25 @@
       var hay = norm([p.title || '', (p.store && p.store.name) || '', (p.store && p.store.slug) || '', storeWords(p)].join(' '));
       return words.every(function (w) { return wordHit(hay, w); });
     }) : list;
-    grid.innerHTML = shown.map(productCard).join('');
+    var html = shown.map(productCard).join('');
+    /* بنرسم مرة واحدة بس: لو نفس المحتوى، مش بنلمس الـ DOM خالص
+       عشان الصور ما تتحملش من جديد وتظهر اللوجوهات مكانها */
+    if (grid.__html !== html) {
+      grid.innerHTML = html;
+      grid.__html = html;
+    }
     var empty = document.getElementById('pempty');
-    if (empty) empty.hidden = shown.length > 0;
+    if (empty) {
+      empty.hidden = shown.length > 0;
+      if (!shown.length) {
+        empty.innerHTML = words.length
+          ? '<b>مفيش منتج مطابق لكلمة «' + esc(q) + '»</b><p>جرّب كلمة تانية أو شوف الكوبونات فوق.</p>'
+          : '<b>مفيش منتجات متاحة دلوقتي</b><p>الخلاصة بترجع فاضية أحيانًا، وأول ما ترجع منتجات هتظهر هنا بصورها وأسعارها.</p>';
+      }
+    }
     var ps = document.getElementById('ps');
     if (ps) ps.textContent = PROD.meta && PROD.meta.updated ? 'تم التحديث ' + fmt(PROD.meta.updated) : '';
-    sec.hidden = shown.length === 0 && !!(words.length);
+    sec.hidden = false;
   }
 
   function loadProducts() {
@@ -386,6 +399,16 @@
     try { localStorage.setItem('khasmli-theme', next); } catch (e) {}
   });
 
-  loadProducts().then(function () { renderProducts(''); });
-  fetchAndRender(null, '');
+  /* تحميل الاتنين مع بعض، وبعدين رسمة واحدة: مفيش رسمة تانية بتمسح اللي اترسم */
+  Promise.all([loadData().catch(function () { return null; }), loadProducts()])
+    .then(function (res) {
+      var data = res[0];
+      if (data) {
+        LAST.meta = data || {};
+        LAST.list = (data && data.coupons) || [];
+        LAST.source = (data && data.source) || 'static';
+      }
+      render(LAST.meta || {}, LAST.list || [], '');
+    })
+    .catch(function () { render({}, [], ''); });
 })();
