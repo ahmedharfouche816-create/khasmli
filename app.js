@@ -7,6 +7,21 @@
   var EAGER = /(?:^|[?&])eager=1/.test(location.search);
   var state = { index: null, cat: '', q: '', sort: 'saving', items: [], shown: 0, cache: {} };
 
+  function familyOf(t) {
+    return String(t || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ').split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
+  }
+
+  function capFamilies(arr, perFamily) {
+    var seen = {};
+    var out = [];
+    arr.forEach(function (it) {
+      var k = familyOf(it.t);
+      seen[k] = (seen[k] || 0) + 1;
+      if (seen[k] <= perFamily) out.push(it);
+    });
+    return out;
+  }
+
   function sortItems(items, mode) {
     var arr = items.slice();
     var saving = function (p) { return p.o && p.o > p.p ? p.o - p.p : 0; };
@@ -16,6 +31,7 @@
       var fa = a.p >= 5 ? 1 : 0, fb = b.p >= 5 ? 1 : 0;
       return (fb - fa) || (saving(b) - saving(a)) || (a.p - b.p);
     });
+    if (mode === 'saving') return capFamilies(arr, 2);
     return arr;
   }
 
@@ -223,13 +239,24 @@
     document.title = (state.cat ? name + ' — ' : '') + 'عروضك اليومية';
     document.getElementById('hero').hidden = !!state.cat;
 
-    var slug = state.cat || (state.index.categories[0] && state.index.categories[0].slug);
-    if (!slug) { setState('مفيش منتجات متاحة دلوقتي', 'لسه مفيش خلاصة اتسحبت.'); paint(true); return; }
+    var slugs = state.cat ? [state.cat] : state.index.categories.map(function (c) { return c.slug; });
+    if (!slugs.length) { setState('مفيش منتجات متاحة دلوقتي', 'لسه مفيش خلاصة اتسحبت.'); paint(true); return; }
 
-    loadCat(slug).then(function (d) {
-      state.items = d.items || [];
-      setMeta(state.items.length ? state.items.length + ' منتج · تحديث ' + fmtUpdated(d.updated) : '');
-      if (!state.items.length) setState('مفيش منتجات في القسم ده دلوقتي', 'الخلاصة رجعت فاضية للقسم ده. أول ما ترجع منتجات هتظهر هنا.');
+    Promise.all(slugs.map(function (s) { return loadCat(s).catch(function () { return { items: [], updated: null }; }); })).then(function (parts) {
+      var seen = {};
+      var all = [];
+      var newest = null;
+      parts.forEach(function (d) {
+        (d.items || []).forEach(function (it) {
+          if (seen[it.u]) return;
+          seen[it.u] = 1;
+          all.push(it);
+        });
+        if (d.updated && (!newest || d.updated > newest)) newest = d.updated;
+      });
+      state.items = all;
+      setMeta(all.length ? all.length + ' منتج · تحديث ' + fmtUpdated(newest) : '');
+      if (!all.length) setState('مفيش منتجات في القسم ده دلوقتي', 'الخلاصة رجعت فاضية للقسم ده. أول ما ترجع منتجات هتظهر هنا.');
       paint(true);
     }).catch(function () {
       state.items = [];
