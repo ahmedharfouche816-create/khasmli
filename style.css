@@ -181,3 +181,8 @@ footer a:hover{text-decoration:underline}
 @media(min-width:1400px){
   main.wrap .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* لوجو المتجر الصغير في قائمة الكوبونات، وبلاطة باسمه لو اللوجو مش موجود */
+.rimg{width:100%;height:100%;object-fit:contain;display:block;padding:4px;border-radius:4px;background:#fff}
+.rtile{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;
+  font-size:clamp(9px,.95vw,14px);line-height:1.2;text-align:center;border-radius:4px;padding:2px}
