@@ -63,6 +63,22 @@ function categoryOfTitle(title) {
   return null;
 }
 
+
+/* بوّابة على اسم المنتج نفسه: القسم لازم يبان في الاسم، مش بس في فئة الخلاصة */
+const TITLE_GATE = {
+  electronics: /\b(phone|laptop|tablet|earbud|earphone|headphone|headset|charger|cable|speaker|camera|monitor|keyboard|mouse|router|ssd|hdd|hard drive|power bank|projector|drone|usb|hdmi|adapter|tv|television|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|battery)\b/i,
+  apparel: /\b(dress|shirt|t-shirt|tee|blouse|hoodie|sweater|jacket|coat|pants|trousers|jeans|shorts|skirt|suit|underwear|bra|socks?|shoes?|sneakers?|boots|sandals|slippers|bag|handbag|backpack|purse|wallet|scarf|hijab|cap|hat|gloves|leggings|swimwear|uniform)\b/i,
+  home: /\b(curtain|rug|carpet|pillow|cushion|mattress|bedding|quilt|blanket|sofa|chair|table|desk|lamp|light|chandelier|vase|storage|organizer|kitchen|cookware|knife|pot|pan|cup|mug|plate|bowl|garden|hose|towel|bath|mat|tool|drill|saw|grinder|wrench|clamp|hardware|shelf|cabinet|mirror|clock)\b/i,
+  watches: /\b(watch|watches|smartwatch|smart watch|bracelet|necklace|earrings?|jewelry|jewellery|ring|pendant|sunglasses|glasses|eyewear|brooch)\b/i,
+  sports: /\b(dumbbell|yoga|resistance band|treadmill|bicycle|bike|fishing|tent|camping|basketball|football|soccer|jump rope|fitness|gym|swim|hiking|cycling|sport)\b/i,
+  beauty: /\b(makeup|cosmetic|lipstick|mascara|eyeliner|foundation|serum|cream|skincare|skin care|shampoo|hair|nail|perfume|fragrance|deodorant|toothbrush|razor|trimmer|epilator|beauty|lip gloss|mask)\b/i
+};
+
+function gateOk(slug, title) {
+  const re = TITLE_GATE[slug];
+  return !!re && re.test(String(title || ''));
+}
+
 /* ---------- CSV parser (سيمي-كولون مع علامات تنصيص) ---------- */
 function makeParser(onRow) {
   let inQuotes = false, field = '', row = [];
@@ -128,7 +144,13 @@ function rowToItem(cols) {
   const old = Number(oldRaw);
   const oldOk = Number.isFinite(old) && old > price;
 
-  const slug = categoryOf(feedCat) || categoryOfTitle(name);
+  let slug = categoryOf(feedCat);
+  if (slug && gateOk(slug, name)) {
+    // تمام: الفئة والاسم متفقين
+  } else {
+    const byTitle = categoryOfTitle(name);
+    slug = byTitle && gateOk(byTitle, name) ? byTitle : null;
+  }
   if (!slug) return null;
 
   return {
