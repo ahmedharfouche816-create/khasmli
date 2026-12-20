@@ -163,7 +163,7 @@
     var rail = document.getElementById('rail');
     var rh = document.getElementById('rt');
     var rs = document.getElementById('rs');
-    var empty = document.getElementById('empty');
+    var empty = document.getElementById('empty') || document.getElementById('grid-empty');
 
     var words = q ? norm(q).split(' ').filter(Boolean) : [];
     var shown = words.length ? real.filter(function (c) {
