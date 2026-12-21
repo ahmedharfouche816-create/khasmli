@@ -19,7 +19,7 @@ import https from 'node:https';
 import http from 'node:http';
 import { StringDecoder } from 'node:string_decoder';
 
-const CAP_PER_CATEGORY = 48;      // عدد المنتجات المحفوظة لكل قسم
+const CAP_PER_CATEGORY = 32;      // عدد المنتجات المحفوظة لكل قسم
 const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
 const MAX_ROWS_PER_FEED = 120000;        // سقف صفوف لكل خلاصة
 const MAX_MS_TOTAL = 20 * 60 * 1000;     // سقف زمني للعملية كلها
@@ -67,22 +67,41 @@ function categoryOfTitle(title) {
 
 
 /* بوّابة على اسم المنتج نفسه: القسم لازم يبان في الاسم، مش بس في فئة الخلاصة */
-const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit|drill|screwdriver|wrench|pliers|clamp|hose |brush kit|sander|welding|pestle|curtain tape|bracket|hook |valve|compatible with|accessories sh|for stihl|air conditioning|manillar|elevador|spare|nozzle|filter element|gasket|tube |pipe |motor |pump )\b/i;
+const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit|drill|screwdriver|wrench|pliers|clamp|hose |brush kit|sander|welding|pestle|curtain tape|bracket|hook |valve|compatible with|accessories sh|for stihl|air conditioning|manillar|elevador|spare|nozzle|filter element|gasket|tube |pipe |motor |pump |injection|refillable|axle|spindle|socket|faucet|drilling|hanging plate|refrigerant|razor tour|pen |tour |jewelry making|beading|raw brass|punch stamp|sublimation|wholesale|promotional|dental|medical|stage light|dmx |grooming kit|tool parts|diy )\b/i;
 
 const TITLE_GATE = {
   electronics: /\b(phone|laptop|tablet|earbuds?|earphones?|headphones?|headset|speaker|camera|monitor|keyboard|mouse|router|power bank|projector|drone|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|smartphone|soundbar|television)\b/i,
   apparel: /\b(dress|shirt|t-shirt|tee|blouse|hoodie|sweater|jacket|coat|pants|trousers|jeans|shorts|skirt|suit|underwear|bra|socks?|shoes?|sneakers?|boots|sandals|slippers|bag|handbag|backpack|purse|wallet|scarf|hijab|cap|hat|gloves|leggings|swimwear|uniform)\b/i,
-  home: /\b(curtain|rug|carpet|pillow|cushion|mattress|bedding|quilt|blanket|sofa|chair|table|desk|lamp|light|chandelier|vase|storage|organizer|kitchen|cookware|knife|pot|pan|cup|mug|plate|bowl|garden|hose|towel|bath|mat|tool|drill|saw|grinder|wrench|clamp|hardware|shelf|cabinet|mirror|clock)\b/i,
+  home: /\b(curtain|rug|carpet|pillow|cushion|mattress|bedding|quilt|blanket|sofa|chair|table|desk|lamp|light|chandelier|vase|storage|organizer|kitchen|cookware|knife|pot|pan|cup|mug|plate|bowl|garden|towel|bath|mat|shelf|cabinet|mirror|clock|planter|flower pot)\b/i,
   watches: /\b(watch|watches|smartwatch|smart watch|bracelet|necklace|earrings?|jewelry|jewellery|ring|pendant|sunglasses|glasses|eyewear|brooch)\b/i,
   sports: /\b(dumbbell|yoga|resistance band|treadmill|bicycle|bike|fishing|tent|camping|basketball|football|soccer|jump rope|fitness|gym|swim|hiking|cycling|sport)\b/i,
   beauty: /\b(lipstick|mascara|eyeliner|eyeshadow|foundation makeup|blush|concealer|makeup brush|makeup palette|makeup set|cosmetic|skincare|skin care|face cream|eye cream|facial serum|face serum|lotion|cleanser|moisturizer|shampoo|conditioner|hair mask|hair oil|hair dryer|hair straightener|curling iron|nail polish|nail gel|nail art|perfume|eau de parfum|fragrance|toothbrush|toothpaste|razor|shaving|epilator|lip gloss|face mask|body lotion|hand cream|essential oil|aroma oil|beauty device|hair removal)\b/i
 };
 
+/* عدد الكلمات المطلوبة من بوّابة القسم: كلمة واحدة سهل تصادفها بالغلط */
+const MIN_HITS = { apparel: 1, sports: 1, electronics: 2, home: 2, watches: 2, beauty: 2 };
+const TERMS = {};
+for (const slug of Object.keys(TITLE_GATE)) {
+  TERMS[slug] = TITLE_GATE[slug].source
+    .split('|')
+    .map(function (x) { return x.replace(/[\\^$()*+?.\[\]{}]/g, '').trim(); })
+    .filter(Boolean);
+}
+
 function gateOk(slug, title) {
   const t = String(title || '');
   const re = TITLE_GATE[slug];
   if (!re || !re.test(t)) return false;
-  if (OFF_TOPIC.test(t) && slug !== 'home') return false;
+  if (OFF_TOPIC.test(t)) return false;
+  const need = MIN_HITS[slug] || 1;
+  if (need > 1) {
+    const low = t.toLowerCase();
+    let hits = 0;
+    for (const term of TERMS[slug]) {
+      if (low.indexOf(term.toLowerCase()) !== -1) { hits++; if (hits >= need) break; }
+    }
+    if (hits < need) return false;
+  }
   return true;
 }
 
