@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T11:36:11.654Z",
+  "updated": "2026-12-21T13:13:19.726Z",
   "click_base": "",
   "product_base": "",
   "fallback_url": "https://www.aliexpress.com/",
@@ -166,6 +166,111 @@
       },
       "url": "https://rzekl.com/g/fbc9o2qr1b19c175dd37312b8f391a/?i=3&subid=971708",
       "image": "http://cdn.admitad.com/campaign/images/2020/9/30/18336-16313399a7473b4b.png",
+      "currency": "",
+      "price": "",
+      "old_price": "",
+      "free_shipping": false,
+      "sample": false
+    },
+    {
+      "id": "adm-973994",
+      "code": "BDQT30",
+      "title": "خصم 11% في علي إكسبريس",
+      "discount": "11%",
+      "min_spend": "",
+      "expires": "2026-12-23",
+      "category": "home",
+      "store": {
+        "name": "علي إكسبريس",
+        "slug": "aliexpress",
+        "campaign_id": 6115
+      },
+      "url": "https://rzekl.com/g/91c95qxw8c19c175dd3716525dc3e8/?i=3&subid=973994",
+      "image": "http://cdn.admitad.com/campaign/images/2025/1/14/6115-e9b6f3723f58304b.svg",
+      "currency": "",
+      "price": "",
+      "old_price": "",
+      "free_shipping": false,
+      "sample": false
+    },
+    {
+      "id": "adm-973993",
+      "code": "BDQT15",
+      "title": "خصم 11% في علي إكسبريس",
+      "discount": "11%",
+      "min_spend": "",
+      "expires": "2026-12-23",
+      "category": "home",
+      "store": {
+        "name": "علي إكسبريس",
+        "slug": "aliexpress",
+        "campaign_id": 6115
+      },
+      "url": "https://rzekl.com/g/o4c2ygnmig19c175dd3716525dc3e8/?i=3&subid=973993",
+      "image": "http://cdn.admitad.com/campaign/images/2025/1/14/6115-e9b6f3723f58304b.svg",
+      "currency": "",
+      "price": "",
+      "old_price": "",
+      "free_shipping": false,
+      "sample": false
+    },
+    {
+      "id": "adm-973992",
+      "code": "BDQT10",
+      "title": "خصم 11% في علي إكسبريس",
+      "discount": "11%",
+      "min_spend": "",
+      "expires": "2026-12-23",
+      "category": "home",
+      "store": {
+        "name": "علي إكسبريس",
+        "slug": "aliexpress",
+        "campaign_id": 6115
+      },
+      "url": "https://rzekl.com/g/fzr7m53ts019c175dd3716525dc3e8/?i=3&subid=973992",
+      "image": "http://cdn.admitad.com/campaign/images/2025/1/14/6115-e9b6f3723f58304b.svg",
+      "currency": "",
+      "price": "",
+      "old_price": "",
+      "free_shipping": false,
+      "sample": false
+    },
+    {
+      "id": "adm-973991",
+      "code": "BDQT08",
+      "title": "خصم 11% في علي إكسبريس",
+      "discount": "11%",
+      "min_spend": "",
+      "expires": "2026-12-23",
+      "category": "home",
+      "store": {
+        "name": "علي إكسبريس",
+        "slug": "aliexpress",
+        "campaign_id": 6115
+      },
+      "url": "https://rzekl.com/g/2y9zwnv7p819c175dd3716525dc3e8/?i=3&subid=973991",
+      "image": "http://cdn.admitad.com/campaign/images/2025/1/14/6115-e9b6f3723f58304b.svg",
+      "currency": "",
+      "price": "",
+      "old_price": "",
+      "free_shipping": false,
+      "sample": false
+    },
+    {
+      "id": "adm-973990",
+      "code": "BDQT04",
+      "title": "خصم 11% في علي إكسبريس",
+      "discount": "11%",
+      "min_spend": "",
+      "expires": "2026-12-23",
+      "category": "home",
+      "store": {
+        "name": "علي إكسبريس",
+        "slug": "aliexpress",
+        "campaign_id": 6115
+      },
+      "url": "https://rzekl.com/g/zws5vqn4gj19c175dd3716525dc3e8/?i=3&subid=973990",
+      "image": "http://cdn.admitad.com/campaign/images/2025/1/14/6115-e9b6f3723f58304b.svg",
       "currency": "",
       "price": "",
       "old_price": "",
