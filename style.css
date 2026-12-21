@@ -167,6 +167,10 @@ button{font:inherit;cursor:pointer}
   .card-body{padding:10px}
 }
 @media(max-width:560px){
+  .bar-row{flex-wrap:wrap;gap:8px;margin:16px 0 10px}
+  .bar-row h2{flex:1 1 100%;white-space:nowrap;font-size:16px}
+  .bar-tools{flex:1 1 100%;justify-content:space-between;gap:8px}
+  .bar-row .muted{font-size:12px;white-space:nowrap}
   .head-row{flex-wrap:wrap}
   .cta{font-size:12.5px;padding:9px 4px}
   .cta .lbl-full{display:none}
