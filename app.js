@@ -24,12 +24,11 @@
 
   function sortItems(items, mode) {
     var arr = items.slice();
-    var saving = function (p) { return p.o && p.o > p.p ? p.o - p.p : 0; };
+    var discountPercent = function (p) { return p.o > p.p ? 100 * (p.o - p.p) / p.o : 0; };
     if (mode === 'cheap') arr.sort(function (a, b) { return a.p - b.p; });
     else if (mode === 'expensive') arr.sort(function (a, b) { return b.p - a.p; });
     else arr.sort(function (a, b) {
-      var fa = a.p >= 5 ? 1 : 0, fb = b.p >= 5 ? 1 : 0;
-      return (fb - fa) || (saving(b) - saving(a)) || (a.p - b.p);
+      return discountPercent(b) - discountPercent(a);
     });
     if (mode === 'saving') return capFamilies(arr, 2);
     return arr;
