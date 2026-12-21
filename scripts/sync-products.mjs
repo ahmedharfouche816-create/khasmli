@@ -279,13 +279,13 @@ function writeSiteData({ categories, typeNames, updated, outDir = 'data', curren
       writeFileSync(`${outDir}/${name}`, JSON.stringify({ slug: c.slug, name: c.name, page: i + 1, items: slice }));
       written.add(name);
     }
-    const searchName = `search-${c.slug}.json`;
-    writeFileSync(`${outDir}/${searchName}`, JSON.stringify({
+    const idxName = `idx-${c.slug}.json`;
+    writeFileSync(`${outDir}/${idxName}`, JSON.stringify({
       slug: c.slug,
       name: c.name,
-      items: c.items.map(it => [it.t, it.p, it.o, it.u, it.i, it.y])
+      items: c.items.map(it => [it.t, it.p, it.o, it.y])
     }));
-    written.add(searchName);
+    written.add(idxName);
     return {
       slug: c.slug,
       name: c.name,
@@ -293,7 +293,7 @@ function writeSiteData({ categories, typeNames, updated, outDir = 'data', curren
       chunks,
       chunkSize: CHUNK_SIZE,
       file: `data/feed-${c.slug}-1.json`,
-      search: `data/${searchName}`
+      idx: `data/${idxName}`
     };
   });
 
@@ -318,7 +318,7 @@ function writeSiteData({ categories, typeNames, updated, outDir = 'data', curren
     for (const f of readdirSync(outDir)) {
       if (!/\.json$/.test(f)) continue;
       if (written.has(f)) continue;
-      if (!/^(cat-|feed-|search-|top|index)/.test(f)) continue;
+      if (!/^(cat-|feed-|search-|idx-|top|index)/.test(f)) continue;
       try { unlinkSync(`${outDir}/${f}`); removed++; } catch (e) {}
     }
   } catch (e) {}
@@ -484,31 +484,102 @@ function checkImage(url) {
   return new Promise((resolve) => {
     const lib = url.startsWith('https:') ? https : http;
     let done = false;
-    const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    const fail = { ok: false, w: 0, h: 0, bytes: 0, type: '?' };
     try {
       const req = lib.get(url, { headers: { 'User-Agent': 'Mozilla/5.0 khasmli-bot' }, timeout: 12000 }, res => {
-        const typeOk = res.statusCode === 200 && /^image\//i.test(res.headers['content-type'] || '');
-        if (!typeOk) { res.destroy(); return finish(false); }
+        if (res.statusCode !== 200 || !/^image\//i.test(res.headers['content-type'] || '')) {
+          res.destroy();
+          return finish(fail);
+        }
+        const chunks = [];
         let bytes = 0;
-        res.on('data', (c) => { bytes += c.length; if (bytes >= 4000) { res.destroy(); finish(true); } });
-        res.on('end', () => finish(bytes >= 4000));
-        res.on('error', () => finish(false));
+        res.on('data', (c) => {
+          chunks.push(c);
+          bytes += c.length;
+          if (bytes >= 30000) res.destroy();
+        });
+        const done2 = () => {
+          const buf = Buffer.concat(chunks);
+          const info = imageInfo(buf);
+          finish({ ok: bytes >= 4000 && info.w > 0 && info.h > 0, w: info.w, h: info.h, bytes, trunc: bytes >= 30000, type: info.type });
+        };
+        res.on('close', done2);
+        res.on('end', done2);
+        res.on('error', () => finish(fail));
       });
-      req.on('error', () => finish(false));
-      req.on('timeout', () => { req.destroy(); finish(false); });
-      setTimeout(() => { try { req.destroy(); } catch (e) {} finish(false); }, 14000);
-    } catch (e) { finish(false); }
+      req.on('error', () => finish(fail));
+      req.on('timeout', () => { req.destroy(); finish(fail); });
+      setTimeout(() => { try { req.destroy(); } catch (e) {} finish(fail); }, 14000);
+    } catch (e) { finish(fail); }
   });
+}
+
+/* أبعاد الصورة من الهيدر (PNG / JPEG / WEBP) */
+function imageInfo(buf) {
+  try {
+    if (buf.length > 24 && buf[0] === 0x89 && buf[1] === 0x50) {
+      return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), type: 'png' };
+    }
+    if (buf.length > 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+      const chunk = buf.toString('ascii', 12, 16);
+      if (chunk === 'VP8X' && buf.length > 30) {
+        const w = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+        const h = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+        return { w, h, type: 'webp' };
+      }
+      if (chunk === 'VP8 ' && buf.length > 30) {
+        return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff, type: 'webp' };
+      }
+      if (chunk === 'VP8L' && buf.length > 25) {
+        const b = buf.readUInt32LE(21);
+        return { w: 1 + (b & 0x3fff), h: 1 + ((b >> 14) & 0x3fff), type: 'webp' };
+      }
+      return { w: 0, h: 0, type: 'webp' };
+    }
+    if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < buf.length) {
+        if (buf[i] !== 0xff) { i++; continue; }
+        const m = buf[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+          return { w: buf.readUInt16BE(i + 7), h: buf.readUInt16BE(i + 5), type: 'jpeg' };
+        }
+        const len = buf.readUInt16BE(i + 2);
+        if (!len) break;
+        i += 2 + len;
+      }
+      return { w: 0, h: 0, type: 'jpeg' };
+    }
+  } catch (e) {}
+  return { w: 0, h: 0, type: '?' };
+}
+
+/* الصورة لازم تكون أبعادها معقولة، مش مربعة صغيرة ولا شريط طويل، ومش فاضية */
+function imageOk(info) {
+  if (!info || !info.ok) return false;
+  const w = info.w, h = info.h;
+  if (w < 200 || h < 200) return false;
+  const ratio = w / h;
+  if (ratio > 3 || ratio < 1 / 3) return false;
+  /* الصور الكبيرة بنقطعها عند 30 كيلو، فمش بنقدر نحكم على الكثافة */
+  if (!info.trunc && info.bytes / (w * h) < 0.008) return false;
+  return true;
 }
 
 async function keepGoodImages(items) {
   const out = [];
   const CONC = 12;
+  let dropped = 0;
   for (let i = 0; i < items.length; i += CONC) {
     const slice = items.slice(i, i + CONC);
-    const oks = await Promise.all(slice.map(x => checkImage(x.i)));
-    slice.forEach((x, k) => { if (oks[k]) out.push(x); });
+    const infos = await Promise.all(slice.map(x => checkImage(x.i)));
+    slice.forEach((x, k) => {
+      if (imageOk(infos[k])) out.push(x);
+      else dropped++;
+    });
   }
+  if (dropped) console.log(`  صور مرفوضة: ${dropped}`);
   return out;
 }
 
