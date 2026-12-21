@@ -22,9 +22,18 @@
     return out;
   }
 
+  function discountPercent(p) {
+    var old = Number(p.o);
+    var price = Number(p.p);
+    return old > price ? 100 * (old - price) / old : 0;
+  }
+
+  function passesQualityGuards(p) {
+    return Number(p.p) >= 2 && discountPercent(p) <= 90;
+  }
+
   function sortItems(items, mode) {
     var arr = items.slice();
-    var discountPercent = function (p) { return p.o > p.p ? 100 * (p.o - p.p) / p.o : 0; };
     if (mode === 'cheap') arr.sort(function (a, b) { return a.p - b.p; });
     else if (mode === 'expensive') arr.sort(function (a, b) { return b.p - a.p; });
     else arr.sort(function (a, b) {
@@ -253,7 +262,7 @@
         });
         if (d.updated && (!newest || d.updated > newest)) newest = d.updated;
       });
-      all = all.filter(function (it) { return it.p > 0 && it.p <= 200; });
+      all = all.filter(function (it) { return it.p > 0 && it.p <= 200 && passesQualityGuards(it); });
       state.items = all;
       setMeta(all.length ? all.length + ' منتج · تحديث ' + fmtUpdated(newest) : '');
       if (!all.length) setState('مفيش منتجات في القسم ده دلوقتي', 'الخلاصة رجعت فاضية للقسم ده. أول ما ترجع منتجات هتظهر هنا.');
@@ -278,6 +287,7 @@
       .then(function (parts) {
         var all = [];
         parts.forEach(function (p) { all = all.concat(p.items || []); });
+        all = all.filter(passesQualityGuards);
         var scored = [];
         all.forEach(function (p) {
           var title = String(p.t || '').toLowerCase();
