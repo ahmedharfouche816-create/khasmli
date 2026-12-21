@@ -32,7 +32,8 @@ if (String(process.env.FORCE || '').toLowerCase() !== 'true' && alreadyFresh()) 
   process.exit(0);
 }
 
-const CAP_PER_CATEGORY = 32;      // عدد المنتجات المحفوظة لكل قسم
+const CAP_PER_CATEGORY = 40;      // عدد المنتجات المحفوظة لكل قسم
+const MIN_SAVING = 0.50;           // نتجاهل الفروق الأقل من 50 سنت
 const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
 const MAX_ROWS_PER_FEED = 120000;        // سقف صفوف لكل خلاصة
 const MAX_MS_TOTAL = 20 * 60 * 1000;     // سقف زمني للعملية كلها
@@ -41,7 +42,6 @@ const CATEGORIES = [
   { slug: 'electronics', name: 'الإلكترونيات' },
   { slug: 'apparel',     name: 'الأزياء' },
   { slug: 'home',        name: 'المنزل والحديقة' },
-  { slug: 'watches',     name: 'الساعات والإكسسوارات' },
   { slug: 'sports',      name: 'الرياضة' },
   { slug: 'beauty',      name: 'الجمال والعناية' }
 ];
@@ -80,7 +80,7 @@ function categoryOfTitle(title) {
 
 
 /* بوّابة على اسم المنتج نفسه: القسم لازم يبان في الاسم، مش بس في فئة الخلاصة */
-const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit|drill|screwdriver|wrench|pliers|clamp|hose |brush kit|sander|welding|pestle|curtain tape|bracket|hook |valve|compatible with|accessories sh|for stihl|air conditioning|manillar|elevador|spare|nozzle|filter element|gasket|tube |pipe |motor |pump |injection|refillable|axle|spindle|socket|faucet|drilling|hanging plate|refrigerant|razor tour|pen |tour |jewelry making|beading|raw brass|punch stamp|sublimation|wholesale|promotional|dental|medical|stage light|dmx |grooming kit|tool parts|diy |pump|cnc|lathe|lubricat|emergency stop|limit switch|rocker switch|cooling fan|fan blade|fan motor|compressor|bearing|spudger|pry bar|opening tool|repair kit|repair tool|tweezers|suction cup|solder|multimeter|screw ?driver|disassembly|teardown|cosplay|headband|whistle|dog |pet |luggage|protective cover|crafting|for kids|kids |children|toddler |soldering|marking machine|engraving|honeycomb|optical fiber|dj |kitty|brass|copper|foil|ingot|alloy|sheet|strip |granule|pigment|resin |sawing|dremel|splint|machine tool|press plate|telescope |tool kit|tools |tool |stretcher|polishing|polisher|loupe|magnifier|expander|mallet|bending|solder|engrav|mould|mold |cast |pliers|caliper|tweezers|brush for |punch|rod |rod,|adjustment sh|lettering|mark punch|stamp |glasses case|sunglasses case|spectacle case|eyeglass case|case for glasses|pouch|keychain|key chain|kawaii|anime|jujutsu|dragon ball|dragonball|pokemon|eevee|mimikyu|simpsons|sailor moon|my little pony|naruto|one piece|sanrio|hello kitty|chiikawa|rilakkuma|kuromi|cinnamoroll|toy|jewelry set|jewellery set|girls|girl |kids|children )\b/i;
+const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit|drill|screwdriver|wrench|pliers|clamp|hose |brush kit|sander|welding|pestle|curtain tape|bracket|hook |valve|compatible with|accessories sh|for stihl|air conditioning|manillar|elevador|spare|nozzle|filter element|gasket|tube |pipe |motor |pump |injection|refillable|axle|spindle|socket|faucet|drilling|hanging plate|refrigerant|razor tour|pen |tour |jewelry making|beading|raw brass|punch stamp|sublimation|wholesale|promotional|dental|medical|stage light|dmx |grooming kit|tool parts|diy |pump|cnc|lathe|lubricat|emergency stop|limit switch|rocker switch|cooling fan|fan blade|fan motor|compressor|bearing|spudger|pry bar|opening tool|repair kit|repair tool|tweezers|suction cup|solder|multimeter|screw ?driver|disassembly|teardown|cosplay|headband|whistle|dog |pet |luggage|protective cover|crafting|for kids|kids |children|toddler |soldering|marking machine|engraving|honeycomb|optical fiber|dj |kitty|brass|copper|foil|ingot|alloy|sheet|strip |granule|pigment|resin |sawing|dremel|splint|machine tool|press plate|telescope |tool kit|tools |tool |stretcher|polishing|polisher|loupe|magnifier|expander|mallet|bending|solder|engrav|mould|mold |cast |pliers|caliper|tweezers|brush for |punch|rod |rod,|adjustment sh|lettering|mark punch|stamp |glasses case|sunglasses case|spectacle case|eyeglass case|case for glasses|pouch|keychain|key chain|kawaii|anime|jujutsu|dragon ball|dragonball|pokemon|eevee|mimikyu|simpsons|sailor moon|my little pony|naruto|one piece|sanrio|hello kitty|chiikawa|rilakkuma|kuromi|cinnamoroll|toy|jewelry set|jewellery set|girls|girl |kids|children|factory|manufacturing machine|mixing machine|pneumatic|syringes?|needles?|action figures?|doll clothes|manga|trafalgar law|one p.?pieces|zenless zone zero|honkai star rail|gundam|flex cable|ribbon cable|repair parts|repair toolbox|maintenance tools|mounting|mounts?|maintenance|repair|miffy|cartoon )\b/i;
 
 const TITLE_GATE = {
   electronics: /\b(phone|laptop|tablet|earbuds?|earphones?|headphones?|headset|speaker|camera|monitor|keyboard|mouse|router|power bank|projector|drone|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|smartphone|soundbar|television)\b/i,
@@ -163,15 +163,28 @@ function allFilled() {
   return true;
 }
 
+function discountPercent(x) {
+  return x.o > x.p ? 100 * (x.o - x.p) / x.o : 0;
+}
+
 function offer(slug, item) {
   const b = buckets.get(slug);
   if (!b) return;
   b.seen++;
-  if (b.items.length < CAP_PER_CATEGORY) b.items.push(item);
-  else {
-    const j = Math.floor(Math.random() * b.seen);
-    if (j < CAP_PER_CATEGORY) b.items[j] = item;
+  const duplicate = b.items.findIndex(x => x.id === item.id);
+  if (duplicate >= 0) {
+    if (discountPercent(item) > discountPercent(b.items[duplicate])) b.items[duplicate] = item;
+    return;
   }
+  if (b.items.length < CAP_PER_CATEGORY) {
+    b.items.push(item);
+    return;
+  }
+  let worst = 0;
+  for (let i = 1; i < b.items.length; i++) {
+    if (discountPercent(b.items[i]) < discountPercent(b.items[worst])) worst = i;
+  }
+  if (discountPercent(item) > discountPercent(b.items[worst])) b.items[worst] = item;
 }
 
 function rowToItem(cols) {
@@ -187,9 +200,10 @@ function rowToItem(cols) {
   if (!id || !name || !url || !picture) return null;
   if (!/^https?:\/\//.test(url) || !/^https?:\/\//.test(picture)) return null;
   const price = Number(priceRaw);
-  if (!Number.isFinite(price) || price <= 0) return null;
+  if (!Number.isFinite(price) || price <= 0 || price > 200) return null;
   const old = Number(oldRaw);
   const oldOk = Number.isFinite(old) && old > price;
+  if (!oldOk || old - price < MIN_SAVING) return null;
 
   let slug = categoryOf(feedCat);
   if (slug && gateOk(slug, name)) {
@@ -342,15 +356,11 @@ async function writeOutput(diag) {
   const cats = [];
   for (const c of CATEGORIES) {
     const b = buckets.get(c.slug);
-    // الأرخص الأول داخل القسم، عشان الصفحة تبدأ بحاجة مفيدة
+    // الأكبر نسبةً من السعر القديم أولاً
     const seen = new Set();
-    const saving = (x) => (x.o && x.o > x.p ? x.o - x.p : 0);
     const itemsRaw = b.items
       .filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; })
-      .sort((x, y) => {
-        const floor = (v) => (v.p >= 5 ? 1 : 0);
-        return (floor(y) - floor(x)) || (saving(y) - saving(x)) || (x.p - y.p);
-      });
+      .sort((x, y) => discountPercent(y) - discountPercent(x));
     const items = await keepGoodImages(itemsRaw);
     total += items.length;
     cats.push({ slug: c.slug, name: c.name, count: items.length, file: `data/cat-${c.slug}.json` });
