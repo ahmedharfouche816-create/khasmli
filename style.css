@@ -180,3 +180,11 @@ button{font:inherit;cursor:pointer}
   .hero h1{font-size:21px}
   .price{font-size:17px}
 }
+
+/* ===== filters ===== */
+.filters{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filter{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex:0 0 auto}
+.filter select{font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 10px;max-width:46vw}
+.badge{position:absolute;top:8px;left:8px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;padding:3px 7px;border-radius:999px;letter-spacing:-.2px}
+@media (max-width:560px){.filter span{display:none}}
