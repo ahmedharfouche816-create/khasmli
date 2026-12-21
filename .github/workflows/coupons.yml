@@ -3,7 +3,13 @@ name: تحديث الكوبونات والمنتجات
 on:
   schedule:
     - cron: '0 4 * * *'
+    - cron: '30 5 * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'شغّل حتى لو بيانات اليوم موجودة'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -36,6 +42,7 @@ jobs:
       - name: سحب منتجات علي إكسبريس من الخلاصات
         env:
           ADMITAD_FEED_URLS: ${{ secrets.ADMITAD_FEED_URLS }}
+          FORCE: ${{ inputs.force }}
         run: node --max-old-space-size=4096 scripts/sync-products.mjs
 
       - name: حفظ الملفات لو اتغيرت
