@@ -497,12 +497,12 @@ function checkImage(url) {
         res.on('data', (c) => {
           chunks.push(c);
           bytes += c.length;
-          if (bytes >= 30000) res.destroy();
+          if (bytes >= 200000) res.destroy();
         });
         const done2 = () => {
           const buf = Buffer.concat(chunks);
           const info = imageInfo(buf);
-          finish({ ok: bytes >= 4000 && info.w > 0 && info.h > 0, w: info.w, h: info.h, bytes, trunc: bytes >= 30000, type: info.type });
+          finish({ ok: bytes >= 4000, w: info.w, h: info.h, bytes, trunc: bytes >= 200000, type: info.type });
         };
         res.on('close', done2);
         res.on('end', done2);
@@ -559,10 +559,11 @@ function imageInfo(buf) {
 function imageOk(info) {
   if (!info || !info.ok) return false;
   const w = info.w, h = info.h;
+  /* لو مقدرناش نقرأ الأبعاد، بنسيبها بدل ما نرفض صورة سليمة */
+  if (!w || !h) return true;
   if (w < 200 || h < 200) return false;
   const ratio = w / h;
   if (ratio > 3 || ratio < 1 / 3) return false;
-  /* الصور الكبيرة بنقطعها عند 30 كيلو، فمش بنقدر نحكم على الكثافة */
   if (!info.trunc && info.bytes / (w * h) < 0.008) return false;
   return true;
 }
