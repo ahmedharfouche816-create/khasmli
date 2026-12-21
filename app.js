@@ -451,7 +451,18 @@
       cur.i = 0;
       cur.page++;
       if (!cur.items.length) cur.done = true;
-    }).catch(function () { cur.done = true; });
+    }).catch(function () {
+      /* توافق مؤقت: لو الداتا القديمة لسه موجودة */
+      if (cur.page === 2) {
+        return loadJSON('data/cat-' + cur.slug + '.json').then(function (d) {
+          cur.items = (d.items || []).map(function (it) { return { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: 0 }; });
+          cur.i = 0;
+          cur.page = cur.chunks + 1;
+          if (!cur.items.length) cur.done = true;
+        }).catch(function () { cur.done = true; });
+      }
+      cur.done = true;
+    });
   }
   function pull(n) {
     var out = [];
@@ -484,7 +495,13 @@
         var arr = (d.items || []).map(fromRow);
         state.searchCache[slug] = arr;
         return arr;
-      }).catch(function () { state.searchCache[slug] = []; return []; });
+      }).catch(function () {
+        return loadJSON('data/cat-' + slug + '.json').then(function (d) {
+          var arr = (d.items || []).map(function (it) { return { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: 0 }; });
+          state.searchCache[slug] = arr;
+          return arr;
+        }).catch(function () { state.searchCache[slug] = []; return []; });
+      });
     })).then(function (parts) {
       var all = [];
       parts.forEach(function (p) { p.forEach(function (it) { all.push(it); }); });
