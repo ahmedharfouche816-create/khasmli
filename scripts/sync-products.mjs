@@ -200,10 +200,12 @@ function rowToItem(cols) {
   if (!id || !name || !url || !picture) return null;
   if (!/^https?:\/\//.test(url) || !/^https?:\/\//.test(picture)) return null;
   const price = Number(priceRaw);
-  if (!Number.isFinite(price) || price <= 0 || price > 200) return null;
+  if (!Number.isFinite(price) || price < 2 || price > 200) return null;
   const old = Number(oldRaw);
   const oldOk = Number.isFinite(old) && old > price;
-  if (!oldOk || old - price < MIN_SAVING) return null;
+  const itemPrice = Number(price.toFixed(2));
+  const itemOld = oldOk ? Number(old.toFixed(2)) : 0;
+  if (!oldOk || old - price < MIN_SAVING || discountPercent({ p: itemPrice, o: itemOld }) > 90) return null;
 
   let slug = categoryOf(feedCat);
   if (slug && gateOk(slug, name)) {
@@ -219,8 +221,8 @@ function rowToItem(cols) {
     item: {
       id,
       t: name.slice(0, 160),
-      p: Number(price.toFixed(2)),
-      o: oldOk ? Number(old.toFixed(2)) : 0,
+      p: itemPrice,
+      o: itemOld,
       i: picture.replace(/^http:\/\//, 'https://'),
       u: url
     }
