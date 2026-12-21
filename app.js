@@ -74,6 +74,13 @@
     if (!isFinite(v)) return '';
     return '$' + (v >= 100 ? Math.round(v) : v.toFixed(2));
   }
+  function arCount(n, one, two, few, many) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return n + ' ' + few;
+    return n + ' ' + many;
+  }
+
   function normText(s) {
     var x = String(s == null ? '' : s);
     try { x = x.normalize('NFD'); } catch (e) {}
@@ -515,7 +522,7 @@
       });
       all = all.filter(function (it) { return it.p > 0 && it.p <= 200 && passesQualityGuards(it); });
       state.items = all;
-      setMeta(all.length ? all.length + ' منتج · تحديث ' + fmtUpdated(newest) : '');
+      setMeta(all.length ? arCount(all.length, 'منتج واحد', 'منتجين', 'منتجات', 'منتج') + ' · تحديث ' + fmtUpdated(newest) : '');
       if (!all.length) setState('مفيش منتجات في القسم ده دلوقتي', 'الخلاصة رجعت فاضية للقسم ده. أول ما ترجع منتجات هتظهر هنا.');
       paint(true);
     }).catch(function () {
@@ -546,8 +553,9 @@
         });
         var res = searchItems(all, q);
         state.items = res.items;
-        if (res.partial) setMeta(state.items.length + ' نتيجة قريبة من «' + q + '»');
-        else setMeta(state.items.length ? state.items.length + ' نتيجة' : '');
+        var resWord = arCount(state.items.length, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة');
+        if (res.partial) setMeta(resWord + ' قريبة من «' + q + '»');
+        else setMeta(state.items.length ? resWord : '');
         if (!state.items.length) {
           var sug = suggestWords(all);
           setState('مفيش نتيجة للبحث ده',
