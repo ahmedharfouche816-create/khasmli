@@ -33,6 +33,9 @@ if (String(process.env.FORCE || '').toLowerCase() !== 'true' && alreadyFresh()) 
 }
 
 const CAP_PER_CATEGORY = 40;      // عدد المنتجات المحفوظة لكل قسم
+const CAP_PER_FAMILY = 3;         // أقصى عدد من نفس نوع المنتج جوه القسم الواحد
+const POOL_PER_FAMILY = 6;        // بنحفظ احتياطي لكل نوع عشان نقدر نكمّل القسم لو احتاج
+const MIN_TYPES = 12;             // أقل عدد أنواع لازم القسم يشوفها قبل ما نوقف السحب بدري
 const MIN_SAVING = 0.50;           // نتجاهل الفروق الأقل من 50 سنت
 const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
 const MAX_ROWS_PER_FEED = 120000;        // سقف صفوف لكل خلاصة
@@ -151,14 +154,107 @@ function makeParser(onRow) {
   };
 }
 
+/* ---------- أنواع المنتجات: عشان القسم ما يتملاش من نوع واحد ---------- */
+const TYPE_RULES = [
+  /* إلكترونيات */
+  ['كارت ذاكرة', /\b(memory card|sd card|tf card|micro ?sd|sdhc|sdxc|mini ?sd|flash card|storage card|usb flash drive|flash drive|jump drive)\b/i],
+  ['سماعات', /\b(earbuds?|earphones?|headphones?|headset)\b/i],
+  ['سبيكر', /\b(speaker|soundbar)\b/i],
+  ['شاحن', /\b(charger|charging|adapter)\b/i],
+  ['باور بانك', /\b(power ?bank)\b/i],
+  ['كابل', /\b(cable|cord|ribbon wire)\b/i],
+  ['كفر موبايل', /\b(phone case|back cover|bumper)\b/i],
+  ['شاشة حماية', /\b(screen protector|tempered glass)\b/i],
+  ['كاميرا', /\b(camera|webcam|dash ?cam)\b/i],
+  ['درون', /\bdrone\b/i],
+  ['شاشة', /\b(monitor|display screen)\b/i],
+  ['كيبورد', /\bkeyboard\b/i],
+  ['ماوس', /\bmouse\b/i],
+  ['راوتر', /\brouter\b/i],
+  ['لابتوب', /\b(laptop|notebook)\b/i],
+  ['تابلت', /\btablet\b/i],
+  ['مايك', /\b(microphone|mic)\b/i],
+  ['كونسول', /\b(playstation|game ?pad|console)\b/i],
+  ['تلفزيون', /\b(television|\btv\b)\b/i],
+  ['بروجيكتور', /\bprojector\b/i],
+  /* أزياء */
+  ['فستان', /\bdress(es)?\b/i],
+  ['تيشيرت', /\b(t-?shirt|tees?)\b/i],
+  ['قميص/بلوزة', /\b(blouse|shirt|polo)\b/i],
+  ['توب', /\b(tops?|pullover|camisole|tunic)\b/i],
+  ['فيست/تانك', /\b(vest|tank top|singlet|corset)\b/i],
+  ['جاكيت/هودي', /\b(jacket|coat|hoodie|sweatshirt|sweater)\b/i],
+  ['بنطلون', /\b(pants|trousers|jeans|shorts|leggings)\b/i],
+  ['حذاء', /\b(shoes?|sneakers?|boots?|sandals?|slippers?)\b/i],
+  ['شنطة', /\b(bag|handbag|backpack|tote|duffle|duffel|wallet|purse)\b/i],
+  ['قبعة/طرحة', /\b(cap|hat|scarf|hijab|shawl)\b/i],
+  ['جوارب/تحتية', /\b(socks?|underwear|bra|lingerie)\b/i],
+  /* منزل */
+  ['كوب/مج', /\b(mug|cup|tumbler|pitcher|thermos)\b/i],
+  ['طبق/سلطانية', /\b(plate|dish|bowl|platter)\b/i],
+  ['طاسة/حلة', /\b(pan|skillet|saucepan|pot|cookware|wok)\b/i],
+  ['سكين/مائدة', /\b(knife|knives|fork|spoon|cutlery|flatware|silverware)\b/i],
+  ['أداة مطبخ', /\b(grinder|mill|strainer|colander|juicer|blender|scale|thermometer|peeler|whisk|spatula)\b/i],
+  ['مفارش/سفرة', /\b(placemat|coaster|doily|table mat|tablecloth)\b/i],
+  ['تنظيف/منقي', /\b(purifier|cleaner|drain mat|sponge)\b/i],
+  ['ستارة', /\bcurtain/i],
+  ['سجادة', /\b(rug|carpet)\b/i],
+  ['مفروشات', /\b(pillow|cushion|mattress|bedding|quilt|blanket|sheet)\b/i],
+  ['كنبة/كرسي', /\b(sofa|couch|chair|stool)\b/i],
+  ['طاولة', /\b(table|desk)\b/i],
+  ['إضاءة', /\b(lamp|light|chandelier|bulb)\b/i],
+  ['ديكور', /\b(decor|vase|ornament|figurine|mirror|clock)\b/i],
+  ['تنظيم/تخزين', /\b(storage|organizer|hanger|shelf|cabinet|box)\b/i],
+  ['حديقة', /\b(garden|planter|flower pot|hose|watering)\b/i],
+  /* رياضة */
+  ['أثقال', /\b(dumbbell|barbell|kettlebell|weight)\b/i],
+  ['يوجا', /\byoga\b/i],
+  ['أشرطة مقاومة', /\b(resistance band|exercise band)\b/i],
+  ['مشاية', /\btreadmill\b/i],
+  ['دراجة', /\b(bicycle|bike|cycling)\b/i],
+  ['صيد', /\bfishing\b/i],
+  ['تخييم', /\b(tent|camping|sleeping bag|hiking)\b/i],
+  ['كرة', /\b(basketball|football|soccer|volleyball)\b/i],
+  ['حبل نطة', /\bjump rope\b/i],
+  ['لبس رياضي', /\b(fitness|gym|workout|running|training|sport)\b/i],
+  ['سباحة', /\bswim/i],
+  /* جمال */
+  ['مكواة شعر', /\b(straightener|flat iron|curling|curler)\b/i],
+  ['استشوار', /\b(hair dryer|blow dryer)\b/i],
+  ['فرش مكياج', /\b(makeup brush|brush set|cosmetic brush|foundation brush)\b/i],
+  ['باليت مكياج', /\b(palette|eyeshadow)\b/i],
+  ['مكياج', /\b(makeup|cosmetic|lipstick|mascara|eyeliner|blush|concealer|foundation)\b/i],
+  ['عناية بشرة', /\b(skincare|skin care|serum|cream|moisturizer|cleanser|face mask|lotion)\b/i],
+  ['عناية بالشعر', /\b(shampoo|conditioner|hair mask|hair oil|hair care)\b/i],
+  ['عطر', /\b(perfume|fragrance|eau de parfum|cologne)\b/i],
+  ['حلاقة', /\b(shav|razor|beard|trimmer|epilator)\b/i],
+  ['عناية أسنان', /\b(toothbrush|toothpaste|dental)\b/i],
+  ['أظافر', /\bnail\b/i]
+];
+
+function typeOf(title) {
+  const t = String(title || '');
+  for (const row of TYPE_RULES) if (row[1].test(t)) return row[0];
+  const words = t.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
+  return 'أخرى: ' + (words || 'منتج');
+}
+
 /* ---------- عيّنة موزعة على الملف كله ---------- */
-const buckets = new Map(); // slug -> {seen, items[]}
-for (const c of CATEGORIES) buckets.set(c.slug, { seen: 0, items: [] });
+const buckets = new Map(); // slug -> {seen, types: Map<type, item[]>}
+for (const c of CATEGORIES) buckets.set(c.slug, { seen: 0, types: new Map() });
+
+function bucketCount(b) {
+  let n = 0;
+  b.types.forEach(list => { n += Math.min(list.length, CAP_PER_FAMILY); });
+  return n;
+}
 
 function allFilled() {
   for (const c of CATEGORIES) {
     const b = buckets.get(c.slug);
-    if (!b || b.items.length < CAP_PER_CATEGORY) return false;
+    if (!b) return false;
+    if (bucketCount(b) < CAP_PER_CATEGORY) return false;
+    if (b.types.size < MIN_TYPES) return false;
   }
   return true;
 }
@@ -171,20 +267,30 @@ function offer(slug, item) {
   const b = buckets.get(slug);
   if (!b) return;
   b.seen++;
-  const duplicate = b.items.findIndex(x => x.id === item.id);
-  if (duplicate >= 0) {
-    if (discountPercent(item) > discountPercent(b.items[duplicate])) b.items[duplicate] = item;
-    return;
+  const type = typeOf(item.t);
+  let list = b.types.get(type);
+  if (!list) { list = []; b.types.set(type, list); }
+  if (list.some(x => x.id === item.id)) return;
+  list.push(item);
+  list.sort((x, y) => discountPercent(y) - discountPercent(x));
+  if (list.length > POOL_PER_FAMILY) list.length = POOL_PER_FAMILY;
+}
+
+/* القسم: 3 لكل نوع الأول، وبعدين نكمّل من الاحتياطي لو النوع مش كفاية */
+function pickItems(b) {
+  const picked = [];
+  b.types.forEach(list => { list.slice(0, CAP_PER_FAMILY).forEach(it => picked.push(it)); });
+  if (picked.length < CAP_PER_CATEGORY) {
+    const extra = [];
+    b.types.forEach(list => { list.slice(CAP_PER_FAMILY).forEach(it => extra.push(it)); });
+    extra.sort((x, y) => discountPercent(y) - discountPercent(x));
+    for (const it of extra) {
+      if (picked.length >= CAP_PER_CATEGORY) break;
+      picked.push(it);
+    }
   }
-  if (b.items.length < CAP_PER_CATEGORY) {
-    b.items.push(item);
-    return;
-  }
-  let worst = 0;
-  for (let i = 1; i < b.items.length; i++) {
-    if (discountPercent(b.items[i]) < discountPercent(b.items[worst])) worst = i;
-  }
-  if (discountPercent(item) > discountPercent(b.items[worst])) b.items[worst] = item;
+  picked.sort((x, y) => discountPercent(y) - discountPercent(x));
+  return picked.slice(0, CAP_PER_CATEGORY);
 }
 
 function rowToItem(cols) {
@@ -358,16 +464,13 @@ async function writeOutput(diag) {
   const cats = [];
   for (const c of CATEGORIES) {
     const b = buckets.get(c.slug);
-    // الأكبر نسبةً من السعر القديم أولاً
-    const seen = new Set();
-    const itemsRaw = b.items
-      .filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; })
-      .sort((x, y) => discountPercent(y) - discountPercent(x));
+    // 3 لكل نوع، وبعدين الأكبر نسبةً من السعر القديم
+    const itemsRaw = pickItems(b);
     const items = await keepGoodImages(itemsRaw);
     total += items.length;
     cats.push({ slug: c.slug, name: c.name, count: items.length, file: `data/cat-${c.slug}.json` });
     writeFileSync(`data/cat-${c.slug}.json`, JSON.stringify({ slug: c.slug, name: c.name, updated, items }));
-    console.log(`  ${c.name}: ${items.length} (شاف ${b.seen})`);
+    console.log(`  ${c.name}: ${items.length} (شاف ${b.seen}) — أنواع: ${b.types.size}`);
   }
   writeFileSync('data/index.json', JSON.stringify({ updated, currency: 'USD', total, categories: cats, diag: diag || [] }));
 }
