@@ -342,7 +342,10 @@
       if (tt === qt) return true;
       if (titleStems[i] === qs) return true;
       if (qt.length >= 3 && tt.indexOf(qt) === 0 && tt.length - qt.length <= 3) return true;
-      if (tt.length >= 3 && qt.indexOf(tt) === 0 && qt.length - tt.length <= 2) return true;
+      if (tt.length >= 3 && qt.indexOf(tt) === 0) {
+        var tail = qt.slice(tt.length);
+        if (tail === 's' || tail === 'es' || tail === 'e' || tail === 'y' || tail === 'ies') return true;
+      }
     }
     return false;
   }
