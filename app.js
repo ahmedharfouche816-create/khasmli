@@ -22,7 +22,9 @@
     searchCache: {},
     partial: false,
     loading: false,
-    exhausted: false
+    exhausted: false,
+    pending: [],
+    lastTypes: []
   };
 
   /* ---------- أدوات ---------- */
@@ -484,21 +486,26 @@
   }
 
   /* ---------- وضع القائمة: فلترة وبحث على الكتالوج كله ---------- */
-  function loadSearchItems() {
+  /* فهرس البحث: عنوان وسعر ونوع بس (صغير)، وبيانات العرض بتتجاب للمعروض فقط */
+  function loadIdxRows() {
     var slugs = activeSlugs();
     return Promise.all(slugs.map(function (slug) {
       if (state.searchCache[slug]) return state.searchCache[slug];
       var meta = catMeta(slug);
-      var url = meta && meta.search ? meta.search : ('data/search-' + slug + '.json');
+      var url = meta && meta.idx ? meta.idx : ('data/idx-' + slug + '.json');
       return loadJSON(url).then(function (d) {
-        var arr = (d.items || []).map(fromRow);
-        state.searchCache[slug] = arr;
-        return arr;
+        var rows = (d.items || []).map(function (r, i) {
+          return { t: r[0], p: r[1], o: r[2], y: r[3], _s: slug, _i: i };
+        });
+        state.searchCache[slug] = rows;
+        return rows;
       }).catch(function () {
         return loadJSON('data/cat-' + slug + '.json').then(function (d) {
-          var arr = (d.items || []).map(function (it) { return { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: 0 }; });
-          state.searchCache[slug] = arr;
-          return arr;
+          var rows = (d.items || []).map(function (it, i) {
+            return { t: it.t, p: it.p, o: it.o, y: 0, u: it.u, i: it.i, _s: slug, _i: i };
+          });
+          state.searchCache[slug] = rows;
+          return rows;
         }).catch(function () { state.searchCache[slug] = []; return []; });
       });
     })).then(function (parts) {
@@ -506,6 +513,32 @@
       parts.forEach(function (p) { p.forEach(function (it) { all.push(it); }); });
       return all;
     });
+  }
+
+  /* بنجيب اللينك والصورة للعناصر اللي هتتعرض بس، من صفحات القسم */
+  function hydrate(items) {
+    var need = {};
+    items.forEach(function (it) {
+      if (it.u && it.i) return;
+      var meta = catMeta(it._s) || {};
+      var size = meta.chunkSize || 80;
+      var page = Math.floor(it._i / size) + 1;
+      var key = it._s + '-' + page;
+      if (!need[key]) need[key] = { slug: it._s, page: page, size: size, items: [] };
+      need[key].items.push(it);
+    });
+    var keys = Object.keys(need);
+    if (!keys.length) return Promise.resolve(items);
+    return Promise.all(keys.map(function (k) {
+      var grp = need[k];
+      return loadJSON('data/feed-' + grp.slug + '-' + grp.page + '.json').then(function (d) {
+        var list = d.items || [];
+        grp.items.forEach(function (it) {
+          var full = list[it._i % grp.size];
+          if (full) { it.u = full.u; it.i = full.i; }
+        });
+      }).catch(function () {});
+    })).then(function () { return items; });
   }
 
   function priceMatch(it) {
@@ -530,7 +563,7 @@
   }
 
   function buildList() {
-    return loadSearchItems().then(function (all) {
+    return loadIdxRows().then(function (all) {
       var base = all.filter(passesQualityGuards);
       state.searchCacheAll = base;
       var res = state.q ? searchItems(base, state.q) : { items: base, partial: false };
@@ -574,15 +607,15 @@
     if (sortSel) sortSel.value = state.sort;
   }
 
-  function cardHTML(p) {
+  function cardHTML(p, eager) {
     var price = money(p.p);
     var d = Math.round(discountPercent(p));
     var badge = d >= 5 ? '<span class="badge">-' + d + '%</span>' : '';
     var old = p.o && p.o > p.p ? '<span class="old">' + money(p.o) + '</span>' : '';
     return '' +
-      '<article class="card">' +
+      '<article class="card" data-y="' + esc(String(p.y || 0)) + '">' +
         '<a class="card-media" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener" tabindex="-1" aria-hidden="true">' +
-          '<img loading="' + (EAGER ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
+          '<img loading="' + ((EAGER || eager) ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
           badge +
         '</a>' +
         '<div class="card-body">' +
@@ -600,34 +633,62 @@
   function appendCards(list) {
     var grid = gridEl();
     if (!grid || !list.length) return;
-    grid.insertAdjacentHTML('beforeend', list.map(cardHTML).join(''));
+    var eagerLeft = 8 - state.shown;   /* أول 8 صور تتحمّل فورًا */
+    var html = list.map(function (it, i) { return cardHTML(it, i < eagerLeft); }).join('');
+    grid.insertAdjacentHTML('beforeend', html);
     state.shown += list.length;
+  }
+
+  /* ممنوع أكتر من كرتين ورا بعض من نفس النوع، مع الحفاظ على ترتيب الخصم */
+  function pickInterleaved(pool, n, lastTypes) {
+    var out = [];
+    var rest = pool.slice();
+    var last = lastTypes.slice();
+    while (out.length < n && rest.length) {
+      var pick = -1;
+      for (var i = 0; i < rest.length; i++) {
+        var t = rest[i].y;
+        if (last.length >= 2 && last[last.length - 1] === t && last[last.length - 2] === t) continue;
+        pick = i;
+        break;
+      }
+      if (pick === -1) pick = 0;
+      var it = rest.splice(pick, 1)[0];
+      out.push(it);
+      last.push(it.y);
+      if (last.length > 2) last.shift();
+    }
+    return { out: out, rest: rest, last: last };
   }
 
   function updateMore() {
     var more = moreEl();
     if (!more) return;
-    var total = state.mode === 'browse' ? null : state.items.length;
-    if (total === null) {
-      more.hidden = state.exhausted;
-      more.textContent = 'عرض المزيد';
-    } else {
-      var left = total - state.shown;
-      more.hidden = left <= 0;
-      more.textContent = 'عرض المزيد (' + left + ')';
-    }
+    var left = state.pending.length;
+    more.hidden = state.exhausted && left === 0;
+    more.textContent = state.mode === 'browse' ? 'عرض المزيد' : ('عرض المزيد' + (left ? ' (' + left + ')' : ''));
   }
 
   /* أول شاشة: ملف صغير فيه أول منتجات الموقع بالخصم */
-  function firstScreen() {
+  function primeFirstScreen() {
     return loadJSON('data/top.json').then(function (d) {
       var list = (d.items || []).filter(function (it) {
         return passesQualityGuards(it) && (!state.cat || it.c === state.cat);
-      }).slice(0, PAGE);
-      list.forEach(function (it) { state.seen[it.u] = 1; });
-      appendCards(list);
-      return list.length;
-    }).catch(function () { return 0; });
+      });
+      list.forEach(function (it) {
+        if (state.seen[it.u]) return;
+        state.seen[it.u] = 1;
+        state.pending.push(it);
+      });
+    }).catch(function () {});
+  }
+
+  function fillPending(min) {
+    if (state.pending.length >= min) return Promise.resolve();
+    if (state.mode !== 'browse') return Promise.resolve();
+    return pull(min - state.pending.length + 12).then(function (list) {
+      list.forEach(function (it) { state.pending.push(it); });
+    });
   }
 
   function render(reset) {
@@ -636,41 +697,38 @@
     if (reset) {
       state.shown = 0;
       state.exhausted = false;
+      state.pending = [];
+      state.lastTypes = [];
       var grid = gridEl();
       if (grid) grid.innerHTML = '';
+      if (state.mode === 'list') state.pending = state.items.slice();
     }
-    var job;
-    if (state.mode === 'browse') {
-      job = Promise.resolve()
-        .then(function () { return reset ? firstScreen() : 0; })
-        .then(function () {
-          var need = reset ? Math.max(0, PAGE - state.shown) : PAGE;
-          if (!need) return;
-          return pull(need).then(function (list) {
-            if (!list.length) { state.exhausted = true; return; }
-            appendCards(list);
-          });
-        });
-    } else {
-      job = Promise.resolve().then(function () {
-        appendCards(state.items.slice(state.shown, state.shown + PAGE));
+    var prep = (reset && state.mode === 'browse') ? primeFirstScreen() : Promise.resolve();
+    return prep
+      .then(function () { return fillPending(PAGE + 12); })
+      .then(function () {
+        var take = pickInterleaved(state.pending, PAGE, state.lastTypes);
+        state.pending = take.rest;
+        state.lastTypes = take.last;
+        if (!take.out.length) { state.exhausted = true; return; }
+        return hydrate(take.out).then(function (list) { appendCards(list); });
+      })
+      .then(function () {
+        state.loading = false;
+        var sb = stateBox();
+        if (sb) sb.hidden = state.shown > 0;
+        if (!state.shown) showEmpty();
+        updateMore();
+        if (!window.__firstRenderMs && state.shown) window.__firstRenderMs = Math.round(performance.now());
+      })
+      .catch(function () {
+        state.loading = false;
+        var sb = stateBox();
+        if (sb && !state.shown) {
+          sb.hidden = false;
+          setState('مفيش منتجات متاحة دلوقتي', 'مقدرناش نجيب المنتجات المرة دي. جرّب تحديث الصفحة بعد شوية.');
+        }
       });
-    }
-    return job.then(function () {
-      state.loading = false;
-      var sb = stateBox();
-      if (sb) sb.hidden = state.shown > 0;
-      if (!state.shown) showEmpty();
-      updateMore();
-      if (!window.__firstRenderMs && state.shown) window.__firstRenderMs = Math.round(performance.now());
-    }).catch(function () {
-      state.loading = false;
-      var sb = stateBox();
-      if (sb && !state.shown) {
-        sb.hidden = false;
-        setState('مفيش منتجات متاحة دلوقتي', 'مقدرناش نجيب المنتجات المرة دي. جرّب تحديث الصفحة بعد شوية.');
-      }
-    });
   }
 
   function showEmpty() {
