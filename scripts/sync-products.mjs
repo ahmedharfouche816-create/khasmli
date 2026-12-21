@@ -345,14 +345,27 @@ function discountPercent(x) {
   return x.o > x.p ? 100 * (x.o - x.p) / x.o : 0;
 }
 
+/* مفتاح التكرار: نفس الاسم + نفس السعر = نفس المنتج. سعر مختلف = منتج تاني بنسيبه */
+const seenKeys = new Set();
+const seenIds = new Set();
+function titleKey(it) {
+  const t = String(it.t || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ').trim();
+  return t + '|' + Number(it.p).toFixed(2);
+}
+
 function offer(slug, item) {
   const b = buckets.get(slug);
   if (!b) return;
   b.seen++;
+  if (seenIds.has(item.id)) return;
+  const key = titleKey(item);
+  if (seenKeys.has(key)) return;
   const type = typeOf(item.t);
   let list = b.types.get(type);
   if (!list) { list = []; b.types.set(type, list); }
   if (list.some(x => x.id === item.id)) return;
+  seenIds.add(item.id);
+  seenKeys.add(key);
   list.push(item);
   list.sort((x, y) => discountPercent(y) - discountPercent(x));
   if (list.length > CAP_PER_FAMILY) list.length = CAP_PER_FAMILY;
