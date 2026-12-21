@@ -254,6 +254,7 @@
         });
         if (d.updated && (!newest || d.updated > newest)) newest = d.updated;
       });
+      all = all.filter(function (it) { return it.p > 0 && it.p <= 200; });
       state.items = all;
       setMeta(all.length ? all.length + ' منتج · تحديث ' + fmtUpdated(newest) : '');
       if (!all.length) setState('مفيش منتجات في القسم ده دلوقتي', 'الخلاصة رجعت فاضية للقسم ده. أول ما ترجع منتجات هتظهر هنا.');
