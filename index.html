@@ -43,17 +43,41 @@
   </section>
 
   <div class="bar-row">
-    <h2 id="title">أحدث المنتجات</h2>
+    <h2 id="title">كل المنتجات</h2>
     <div class="bar-tools">
       <span class="muted" id="meta"></span>
-      <label class="sort"><span>ترتيب</span>
-        <select id="sort" aria-label="ترتيب المنتجات">
-          <option value="saving">أكبر توفير</option>
-          <option value="cheap">الأرخص</option>
-          <option value="expensive">الأغلى</option>
-        </select>
-      </label>
     </div>
+  </div>
+
+  <div class="filters" id="filters" role="group" aria-label="فلترة المنتجات">
+    <label class="filter"><span>النوع</span>
+      <select id="f-type" aria-label="نوع المنتج"></select>
+    </label>
+    <label class="filter"><span>السعر</span>
+      <select id="f-price" aria-label="نطاق السعر">
+        <option value="">أي سعر</option>
+        <option value="0-5">أقل من $5</option>
+        <option value="5-10">$5 – $10</option>
+        <option value="10-20">$10 – $20</option>
+        <option value="20+">أكثر من $20</option>
+      </select>
+    </label>
+    <label class="filter"><span>الخصم</span>
+      <select id="f-disc" aria-label="نسبة الخصم">
+        <option value="">أي خصم</option>
+        <option value="50">50% وأكثر</option>
+        <option value="60">60% وأكثر</option>
+        <option value="70">70% وأكثر</option>
+        <option value="80">80% وأكثر</option>
+      </select>
+    </label>
+    <label class="filter"><span>ترتيب</span>
+      <select id="sort" aria-label="ترتيب المنتجات">
+        <option value="saving">أكبر خصم</option>
+        <option value="cheap">الأرخص</option>
+        <option value="expensive">الأغلى</option>
+      </select>
+    </label>
   </div>
 
   <div class="grid" id="grid" aria-live="polite"></div>
