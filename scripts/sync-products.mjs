@@ -14,7 +14,7 @@
  * مفيش سعر مخترع ولا خصم محسوب غير الفرق الحقيقي بين السعرين.
  */
 
-import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import https from 'node:https';
 import http from 'node:http';
 import { StringDecoder } from 'node:string_decoder';
@@ -32,10 +32,8 @@ if (String(process.env.FORCE || '').toLowerCase() !== 'true' && alreadyFresh()) 
   process.exit(0);
 }
 
-const CAP_PER_CATEGORY = 40;      // عدد المنتجات المحفوظة لكل قسم
-const CAP_PER_FAMILY = 3;         // أقصى عدد من نفس نوع المنتج جوه القسم الواحد
-const POOL_PER_FAMILY = 6;        // بنحفظ احتياطي لكل نوع عشان نقدر نكمّل القسم لو احتاج
-const MIN_TYPES = 12;             // أقل عدد أنواع لازم القسم يشوفها قبل ما نوقف السحب بدري
+const CAP_PER_FAMILY = 25;        // أقصى عدد من نفس نوع المنتج جوه القسم الواحد
+const MAX_ITEMS = 4000;           // سقف أمان لإجمالي المنتجات المحفوظة
 const MIN_SAVING = 0.50;           // نتجاهل الفروق الأقل من 50 سنت
 const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
 const MAX_ROWS_PER_FEED = 120000;        // سقف صفوف لكل خلاصة
@@ -235,28 +233,112 @@ const TYPE_RULES = [
 function typeOf(title) {
   const t = String(title || '');
   for (const row of TYPE_RULES) if (row[1].test(t)) return row[0];
-  const words = t.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
-  return 'أخرى: ' + (words || 'منتج');
+  return 'أخرى';
+}
+
+/* ---------- كتابة ملفات الموقع ---------- */
+const CHUNK_SIZE = 80;
+const TOP_COUNT = 48;
+
+function slim(it) {
+  return { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: it.y };
+}
+
+function writeSiteData({ categories, typeNames, updated, outDir = 'data', currency = 'USD' }) {
+  mkdirSync(outDir, { recursive: true });
+  const written = new Set();
+
+  const cats = categories.map(c => {
+    const items = c.items.slice().sort((a, b) => discountPercent(b) - discountPercent(a));
+    return { slug: c.slug, name: c.name, items };
+  });
+
+  const all = [];
+  cats.forEach(c => c.items.forEach(it => { it._c = c.slug; all.push(it); }));
+  all.sort((a, b) => discountPercent(b) - discountPercent(a));
+
+  const typeCount = new Array(typeNames.length).fill(0);
+  all.forEach(it => { if (it.y != null && typeCount[it.y] != null) typeCount[it.y]++; });
+  const types = typeNames
+    .map((name, y) => ({ y, name, count: typeCount[y] }))
+    .filter(t => t.count > 0)
+    .sort((a, b) => b.count - a.count);
+
+  const top = {
+    updated,
+    items: all.slice(0, TOP_COUNT).map(it => ({ t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: it.y, c: it._c }))
+  };
+  writeFileSync(`${outDir}/top.json`, JSON.stringify(top));
+  written.add('top.json');
+
+  const indexCats = cats.map(c => {
+    const chunks = Math.max(1, Math.ceil(c.items.length / CHUNK_SIZE));
+    for (let i = 0; i < chunks; i++) {
+      const slice = c.items.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE).map(slim);
+      const name = `feed-${c.slug}-${i + 1}.json`;
+      writeFileSync(`${outDir}/${name}`, JSON.stringify({ slug: c.slug, name: c.name, page: i + 1, items: slice }));
+      written.add(name);
+    }
+    const searchName = `search-${c.slug}.json`;
+    writeFileSync(`${outDir}/${searchName}`, JSON.stringify({
+      slug: c.slug,
+      name: c.name,
+      items: c.items.map(it => [it.t, it.p, it.o, it.u, it.i, it.y])
+    }));
+    written.add(searchName);
+    return {
+      slug: c.slug,
+      name: c.name,
+      count: c.items.length,
+      chunks,
+      chunkSize: CHUNK_SIZE,
+      file: `data/feed-${c.slug}-1.json`,
+      search: `data/${searchName}`
+    };
+  });
+
+  const prices = all.map(it => Number(it.p)).filter(Number.isFinite);
+  const disc = all.map(discountPercent);
+  const index = {
+    updated,
+    currency,
+    total: all.length,
+    types,
+    priceMax: prices.length ? Math.ceil(Math.max.apply(null, prices)) : 0,
+    discMax: disc.length ? Math.floor(Math.max.apply(null, disc)) : 0,
+    topCount: Math.min(TOP_COUNT, all.length),
+    categories: indexCats
+  };
+  writeFileSync(`${outDir}/index.json`, JSON.stringify(index));
+  written.add('index.json');
+
+  // نمسح أي ملفات قديمة مش من ضمن اللي اتكتبت
+  let removed = 0;
+  try {
+    for (const f of readdirSync(outDir)) {
+      if (!/\.json$/.test(f)) continue;
+      if (written.has(f)) continue;
+      if (!/^(cat-|feed-|search-|top|index)/.test(f)) continue;
+      try { unlinkSync(`${outDir}/${f}`); removed++; } catch (e) {}
+    }
+  } catch (e) {}
+
+  return { total: all.length, types: types.length, files: written.size, removed, index };
 }
 
 /* ---------- عيّنة موزعة على الملف كله ---------- */
 const buckets = new Map(); // slug -> {seen, types: Map<type, item[]>}
 for (const c of CATEGORIES) buckets.set(c.slug, { seen: 0, types: new Map() });
 
-function bucketCount(b) {
+function totalKept() {
   let n = 0;
-  b.types.forEach(list => { n += Math.min(list.length, CAP_PER_FAMILY); });
+  buckets.forEach(b => { b.types.forEach(list => { n += list.length; }); });
   return n;
 }
 
-function allFilled() {
-  for (const c of CATEGORIES) {
-    const b = buckets.get(c.slug);
-    if (!b) return false;
-    if (bucketCount(b) < CAP_PER_CATEGORY) return false;
-    if (b.types.size < MIN_TYPES) return false;
-  }
-  return true;
+/* بنوقف السحب بدري بس لو وصلنا سقف الأمان */
+function enoughData() {
+  return totalKept() >= MAX_ITEMS;
 }
 
 function discountPercent(x) {
@@ -273,24 +355,7 @@ function offer(slug, item) {
   if (list.some(x => x.id === item.id)) return;
   list.push(item);
   list.sort((x, y) => discountPercent(y) - discountPercent(x));
-  if (list.length > POOL_PER_FAMILY) list.length = POOL_PER_FAMILY;
-}
-
-/* القسم: 3 لكل نوع الأول، وبعدين نكمّل من الاحتياطي لو النوع مش كفاية */
-function pickItems(b) {
-  const picked = [];
-  b.types.forEach(list => { list.slice(0, CAP_PER_FAMILY).forEach(it => picked.push(it)); });
-  if (picked.length < CAP_PER_CATEGORY) {
-    const extra = [];
-    b.types.forEach(list => { list.slice(CAP_PER_FAMILY).forEach(it => extra.push(it)); });
-    extra.sort((x, y) => discountPercent(y) - discountPercent(x));
-    for (const it of extra) {
-      if (picked.length >= CAP_PER_CATEGORY) break;
-      picked.push(it);
-    }
-  }
-  picked.sort((x, y) => discountPercent(y) - discountPercent(x));
-  return picked.slice(0, CAP_PER_CATEGORY);
+  if (list.length > CAP_PER_FAMILY) list.length = CAP_PER_FAMILY;
 }
 
 function rowToItem(cols) {
@@ -378,7 +443,7 @@ async function main() {
   const startedAt = Date.now();
   const diag = [];
   for (const url of feeds) {
-    if (allFilled()) { diag.push({ feed: url.split('feed_id=')[1] || url, rows: 0, err: 'skipped: all categories full' }); continue; }
+    if (enoughData()) { diag.push({ feed: url.split('feed_id=')[1] || url, rows: 0, err: 'skipped: enough data' }); continue; }
     if (Date.now() - startedAt > MAX_MS_TOTAL) { diag.push({ feed: url.split('feed_id=')[1] || url, rows: 0, err: 'skipped: total time budget spent' }); continue; }
     let rows = 0;
     let stop = false;
@@ -390,15 +455,15 @@ async function main() {
       if (r) offer(r.slug, r.item);
       if (rows % 200000 === 0) console.log(`  ${rows} صف…`);
       if (rows >= MAX_ROWS_PER_FEED) stop = true;
-      else if (rows % 5000 === 0 && allFilled()) stop = true;
+      else if (rows % 5000 === 0 && enoughData()) stop = true;
     });
     console.log(`خلاصة: ${url.slice(0, 60)}…`);
     try {
-      const err = await get(url, chunk => parser.push(chunk), MAX_MS_PER_FEED, () => stop || allFilled() || (Date.now() - startedAt > MAX_MS_TOTAL));
+      const err = await get(url, chunk => parser.push(chunk), MAX_MS_PER_FEED, () => stop || enoughData() || (Date.now() - startedAt > MAX_MS_TOTAL));
       parser.end();
       if (err) console.log(`  اتقطعت: ${err.message} — بنكمل باللي اتقرا`);
       console.log(`  صفوف: ${rows}`);
-      diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: err ? String(err.message) : null, early: stop || allFilled() });
+      diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: err ? String(err.message) : null, early: stop || enoughData() });
     } catch (e) {
       console.log(`  فشلت: ${e.message}`);
       diag.push({ feed: url.split('feed_id=')[1] || url, rows, err: String(e.message) });
@@ -411,18 +476,8 @@ async function main() {
 }
 
 function writeEmpty() {
-  // لو مفيش خلاصات أصلاً
-  mkdirSync('data', { recursive: true });
-  const index = {
-    updated: new Date().toISOString(),
-    currency: 'USD',
-    total: 0,
-    categories: CATEGORIES.map(c => ({ slug: c.slug, name: c.name, count: 0, file: `data/cat-${c.slug}.json` }))
-  };
-  writeFileSync('data/index.json', JSON.stringify(index));
-  for (const c of CATEGORIES) {
-    writeFileSync(`data/cat-${c.slug}.json`, JSON.stringify({ slug: c.slug, name: c.name, updated: index.updated, items: [] }));
-  }
+  const updated = new Date().toISOString();
+  writeSiteData({ categories: CATEGORIES.map(c => ({ slug: c.slug, name: c.name, items: [] })), typeNames: [], updated });
 }
 
 function checkImage(url) {
@@ -448,7 +503,7 @@ function checkImage(url) {
 
 async function keepGoodImages(items) {
   const out = [];
-  const CONC = 8;
+  const CONC = 12;
   for (let i = 0; i < items.length; i += CONC) {
     const slice = items.slice(i, i + CONC);
     const oks = await Promise.all(slice.map(x => checkImage(x.i)));
@@ -458,21 +513,30 @@ async function keepGoodImages(items) {
 }
 
 async function writeOutput(diag) {
-  mkdirSync('data', { recursive: true });
   const updated = new Date().toISOString();
-  let total = 0;
-  const cats = [];
+  const typeNames = [];
+  const typeIndex = new Map();
+  function yOf(name) {
+    if (!typeIndex.has(name)) { typeIndex.set(name, typeNames.length); typeNames.push(name); }
+    return typeIndex.get(name);
+  }
+  const categories = [];
   for (const c of CATEGORIES) {
     const b = buckets.get(c.slug);
-    // 3 لكل نوع، وبعدين الأكبر نسبةً من السعر القديم
-    const itemsRaw = pickItems(b);
+    const itemsRaw = [];
+    b.types.forEach((list, type) => {
+      list.forEach(it => { it.y = yOf(type); itemsRaw.push(it); });
+    });
     const items = await keepGoodImages(itemsRaw);
-    total += items.length;
-    cats.push({ slug: c.slug, name: c.name, count: items.length, file: `data/cat-${c.slug}.json` });
-    writeFileSync(`data/cat-${c.slug}.json`, JSON.stringify({ slug: c.slug, name: c.name, updated, items }));
+    items.sort((x, y) => discountPercent(y) - discountPercent(x));
+    categories.push({ slug: c.slug, name: c.name, items });
     console.log(`  ${c.name}: ${items.length} (شاف ${b.seen}) — أنواع: ${b.types.size}`);
   }
-  writeFileSync('data/index.json', JSON.stringify({ updated, currency: 'USD', total, categories: cats, diag: diag || [] }));
+  const res = writeSiteData({ categories, typeNames, updated });
+  const index = JSON.parse(readFileSync('data/index.json', 'utf8'));
+  index.diag = diag || [];
+  writeFileSync('data/index.json', JSON.stringify(index));
+  console.log(`  إجمالي: ${res.total} منتج، ${res.types} نوع، ${res.files} ملف (اتمسح ${res.removed})`);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });
