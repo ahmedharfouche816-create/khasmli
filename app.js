@@ -453,15 +453,14 @@
       if (!cur.items.length) cur.done = true;
     }).catch(function () {
       /* توافق مؤقت: لو الداتا القديمة لسه موجودة */
-      if (cur.page === 2) {
-        return loadJSON('data/cat-' + cur.slug + '.json').then(function (d) {
-          cur.items = (d.items || []).map(function (it) { return { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: 0 }; });
-          cur.i = 0;
-          cur.page = cur.chunks + 1;
-          if (!cur.items.length) cur.done = true;
-        }).catch(function () { cur.done = true; });
-      }
-      cur.done = true;
+      if (cur.legacyTried) { cur.done = true; return; }
+      cur.legacyTried = true;
+      return loadJSON('data/cat-' + cur.slug + '.json').then(function (d) {
+        cur.items = (d.items || []).map(function (it) { return { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: 0 }; });
+        cur.i = 0;
+        cur.page = cur.chunks + 1;
+        if (!cur.items.length) cur.done = true;
+      }).catch(function () { cur.done = true; });
     });
   }
   function pull(n) {
