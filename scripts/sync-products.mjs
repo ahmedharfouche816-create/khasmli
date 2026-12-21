@@ -19,6 +19,19 @@ import https from 'node:https';
 import http from 'node:http';
 import { StringDecoder } from 'node:string_decoder';
 
+/* لو بيانات النهارده اتنشرت خلاص، منسحبش تاني (إلا لو FORCE=true) */
+function alreadyFresh() {
+  try {
+    const j = JSON.parse(readFileSync('data/index.json', 'utf8'));
+    const today = new Date().toISOString().slice(0, 10);
+    return String(j.updated || '').slice(0, 10) === today;
+  } catch (e) { return false; }
+}
+if (String(process.env.FORCE || '').toLowerCase() !== 'true' && alreadyFresh()) {
+  console.log('بيانات النهارده موجودة خلاص (' + new Date().toISOString().slice(0, 10) + ') — تم تخطي السحب. لو عايز تسحب بالإجبار استخدم force=true.');
+  process.exit(0);
+}
+
 const CAP_PER_CATEGORY = 32;      // عدد المنتجات المحفوظة لكل قسم
 const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
 const MAX_ROWS_PER_FEED = 120000;        // سقف صفوف لكل خلاصة
@@ -67,7 +80,7 @@ function categoryOfTitle(title) {
 
 
 /* بوّابة على اسم المنتج نفسه: القسم لازم يبان في الاسم، مش بس في فئة الخلاصة */
-const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit|drill|screwdriver|wrench|pliers|clamp|hose |brush kit|sander|welding|pestle|curtain tape|bracket|hook |valve|compatible with|accessories sh|for stihl|air conditioning|manillar|elevador|spare|nozzle|filter element|gasket|tube |pipe |motor |pump |injection|refillable|axle|spindle|socket|faucet|drilling|hanging plate|refrigerant|razor tour|pen |tour |jewelry making|beading|raw brass|punch stamp|sublimation|wholesale|promotional|dental|medical|stage light|dmx |grooming kit|tool parts|diy )\b/i;
+const OFF_TOPIC = /\b(storage box|storage bag|organizer|organiser|holder|stand|rack|mount|bracket|clip|clamp|fender|trim|harness|connector|adapter|socket|relay|sensor|pcb|module|chip|heatsink|heat sink|dust filter|cooler|screw|bolt|nut|washer|bearing|spare part|spare parts|replacement|accessories for|for raspberry|for arduino|esc |doll|bjd|toy figure|action figure|dispenser|electrophoresis|lab equipment|laboratory|testing machine|industrial|tester|bottles?|container|packaging|empty |figurine|statue|ornament|model kit|drill|screwdriver|wrench|pliers|clamp|hose |brush kit|sander|welding|pestle|curtain tape|bracket|hook |valve|compatible with|accessories sh|for stihl|air conditioning|manillar|elevador|spare|nozzle|filter element|gasket|tube |pipe |motor |pump |injection|refillable|axle|spindle|socket|faucet|drilling|hanging plate|refrigerant|razor tour|pen |tour |jewelry making|beading|raw brass|punch stamp|sublimation|wholesale|promotional|dental|medical|stage light|dmx |grooming kit|tool parts|diy |pump|cnc|lathe|lubricat|emergency stop|limit switch|rocker switch|cooling fan|fan blade|fan motor|compressor|bearing|spudger|pry bar|opening tool|repair kit|repair tool|tweezers|suction cup|solder|multimeter|screw ?driver|disassembly|teardown|cosplay|headband|whistle|dog |pet |luggage|protective cover|crafting|for kids|kids |children|toddler |soldering|marking machine|engraving|honeycomb|optical fiber|dj |kitty|brass|copper|foil|ingot|alloy|sheet|strip |granule|pigment|resin |sawing|dremel|splint|machine tool|press plate|telescope )\b/i;
 
 const TITLE_GATE = {
   electronics: /\b(phone|laptop|tablet|earbuds?|earphones?|headphones?|headset|speaker|camera|monitor|keyboard|mouse|router|power bank|projector|drone|smart ?watch|console|gamepad|microphone|webcam|printer|scanner|smartphone|soundbar|television)\b/i,
@@ -297,9 +310,12 @@ function checkImage(url) {
     const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
     try {
       const req = lib.get(url, { headers: { 'User-Agent': 'Mozilla/5.0 khasmli-bot' }, timeout: 12000 }, res => {
-        const ok = res.statusCode === 200 && /^image\//i.test(res.headers['content-type'] || '');
-        res.destroy();
-        finish(ok);
+        const typeOk = res.statusCode === 200 && /^image\//i.test(res.headers['content-type'] || '');
+        if (!typeOk) { res.destroy(); return finish(false); }
+        let bytes = 0;
+        res.on('data', (c) => { bytes += c.length; if (bytes >= 4000) { res.destroy(); finish(true); } });
+        res.on('end', () => finish(bytes >= 4000));
+        res.on('error', () => finish(false));
       });
       req.on('error', () => finish(false));
       req.on('timeout', () => { req.destroy(); finish(false); });
