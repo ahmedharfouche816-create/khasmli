@@ -1224,7 +1224,9 @@
     var sb = stateBox();
     if (sb) sb.hidden = true;
 
-    var run = state.mode === 'browse'
+    /* وضع السيرفر: الوركر هو اللي بيبحث وبيتصفح، فمفيش لزوم نحمّل فهارس الأقسام
+       (14 ميجا) قبل أول رسم. الفهارس دي بتتحمّل بس في الوضع المحلي */
+    var run = (state.mode === 'browse' || state.remote)
       ? Promise.resolve(initCursors())
       : buildList();
 
@@ -1235,7 +1237,7 @@
         slugs.forEach(function (s) { var m = catMeta(s); counts += m ? m.count : 0; });
         setMeta(counts ? arCount(counts, 'منتج واحد', 'منتجين', 'منتجات', 'منتج') +
           ' · تحديث ' + fmtUpdated(state.index.updated) : '');
-      } else {
+      } else if (!state.remote) {
         var word = arCount(state.items.length, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة');
         setMeta(state.fb ? '' : (state.items.length ? (state.partial ? word + ' قريبة من «' + state.q + '»' : word) : ''));
       }
