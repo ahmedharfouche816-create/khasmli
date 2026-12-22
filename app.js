@@ -1157,6 +1157,7 @@
   /* لما الوركر ما يردش: بنعرض نسخة محفوظة جوه الموقع نفسه */
   function useSavedSet() {
     state.remote = false;
+    state.sk = false;
     state.savedSet = true;
     setMeta('نسخة محفوظة');
     return loadJSON('data/featured.json').then(function (d) {
@@ -1194,6 +1195,7 @@
 
   function renderFallback() {
     state.fb = true;
+    state.sk = false;
     state.exhausted = false;
     setMeta('');
     showFallbackNote();
@@ -1238,6 +1240,37 @@
     if (y) window.scrollTo(0, y);
   }
 
+  /* سكيليتون بنفس هيكل الكارت الحقيقي: مفيش فراغ ومفيش نطة لما النتايج توصل */
+  function skeletonHTML() {
+    return '<article class="card sk" aria-hidden="true">' +
+      '<div class="card-media sk-media"></div>' +
+      '<div class="card-body">' +
+        '<h3 class="card-title sk-line"></h3>' +
+        '<h3 class="card-title sk-line" style="width:70%"></h3>' +
+        '<div class="price-row"><span class="sk-price"></span></div>' +
+        '<div class="cta sk-cta"></div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function paintSkeleton(n) {
+    var grid = gridEl();
+    if (!grid) return;
+    var html = '';
+    for (var i = 0; i < n; i++) html += skeletonHTML();
+    grid.innerHTML = html;
+    state.sk = true;
+    state.shown = 0;
+  }
+
+  function clearSkeleton() {
+    if (!state.sk) return;
+    state.sk = false;
+    var grid = gridEl();
+    if (grid) grid.innerHTML = '';
+    state.shown = 0;
+  }
+
   function renderRemote(reset) {
     if (state.savedSet) {
       if (!reset) {
@@ -1256,12 +1289,14 @@
       var g = gridEl();
       if (g) g.innerHTML = '';
     }
+    if (reset && state.q && !state.fb) paintSkeleton(PAGE);
     var instant = (reset && state.mode === 'browse' && !state.q && !hasFilters())
       ? paintInstant() : Promise.resolve(false);
     return instant.then(function (painted) {
       return remoteLoad(reset).then(function (list) {
         state.loading = false;
         if (reset && !list.length && state.q && !state.fb) return renderFallback();
+        clearSkeleton();
         if (painted) swapGrid(list); else appendCards(list);
         var sb = stateBox();
         if (sb) sb.hidden = state.shown > 0 && !state.fb;
