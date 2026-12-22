@@ -190,3 +190,15 @@ button{font:inherit;cursor:pointer}
 @media (max-width:560px){.filter span{display:none}}
 /* بنحجز طول الهيدر من الأول، عشان الصفحة ما تنطش لما الخط/الزرار يظهروا */
 .site-head{min-height:136px}
+
+/* سكيليتون: نفس مقاس الكارت الحقيقي، عشان مفيش نطة لما النتايج توصل */
+.card.sk{pointer-events:none}
+.sk-media,.sk-line,.sk-price,.sk-cta{background:var(--surface-2);border-radius:6px}
+.sk-media{width:100%;aspect-ratio:1/1;border-bottom:1px solid var(--line)}
+.card.sk .card-media{background:var(--surface)}
+.sk-line{height:13px;margin:0 0 6px}
+.sk-price{display:block;height:20px;width:45%;border-radius:4px}
+.sk-cta{height:38px;border-radius:999px;margin-top:auto;background:var(--surface-2)}
+@keyframes skpulse{0%{opacity:.5}50%{opacity:1}100%{opacity:.5}}
+.sk-media,.sk-line,.sk-price,.sk-cta{animation:skpulse 1.3s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.sk-media,.sk-line,.sk-price,.sk-cta{animation:none}}
