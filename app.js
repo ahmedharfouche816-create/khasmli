@@ -1291,7 +1291,7 @@
     if (!it) return;
     var list = readSeen().filter(function (x) { return String(x && x._id) !== String(id); });
     list.unshift({ _id: String(id), t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, c: it.c, y: it.y, ts: Date.now() });
-    list = list.slice(0, 20);
+    list = list.slice(0, 40);
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(list)); } catch (e) {}
   }
 
@@ -1306,7 +1306,7 @@
     document.title = 'اللي فتحته — عروضك اليومية';
     var sb = stateBox();
     if (!list.length) {
-      if (sb) { sb.hidden = false; setState('لسه مفتحتش حاجة', 'أول ما تفتح منتج هتلاقيه هنا. بنسيب آخر 20 منتج بس.'); }
+      if (sb) { sb.hidden = false; setState('لسه مفتحتش حاجة', 'أول ما تفتح منتج هتلاقيه هنا. بنسيب آخر 40 منتج بس.'); }
     } else {
       if (sb) sb.hidden = true;
       appendCards(list);
