@@ -378,7 +378,7 @@ async function catalogQuery(env, url) {
 /* ---------- أقسام الصفحة الرئيسية ----------
    كل قسم بيتبني باستعلام واحد وبيتكاش في KV 6 ساعات، عشان كل زيارة للصفحة
    ما تعملش 8 مسحات على الجدول (القراءات في الخطة المجانية محدودة). */
-const SEC_TTL = 6 * 3600 * 1000;
+const SEC_TTL = 24 * 3600 * 1000;
 const SEC_N = 12;
 const SEC_CATS = ['apparel', 'home', 'sports', 'electronics', 'beauty'];
 
@@ -388,6 +388,27 @@ function sectionSql(kind) {
   if (kind === 'save') return { sql: 'SELECT * FROM products WHERE old > price ORDER BY (old - price) DESC LIMIT ?', bind: (n) => [n] };
   if (kind === 'cat') return { sql: 'SELECT * FROM products WHERE cat = ? ORDER BY disc DESC LIMIT ?', bind: (n, cat) => [cat, n] };
   return null;
+}
+
+/* كاش القراءات: كل استعلام بيقرا الكتالوج كله (104 ألف صف)، والخطة المجانية
+   بتسمح بحوالي 48 قراءة كاملة في اليوم. الكاش هنا هو الفرق بين متجر شغال ومتجر واقع. */
+const READ_TTL = { '/browse': 12 * 60 * 1000, '/search': 12 * 60 * 1000, '/product': 60 * 60 * 1000 };
+
+async function cachedJSON(env, ctx, key, ttlMs, producer) {
+  let hit = null;
+  try { hit = await env.CLICKS.get(key, 'json'); } catch (e) {}
+  if (hit && hit.savedAt && Date.now() - hit.savedAt < ttlMs && hit.data) return hit.data;
+  try {
+    const data = await producer();
+    if (ctx && ctx.waitUntil) {
+      const ttl = Math.max(120, Math.ceil(ttlMs / 1000) + 60);
+      ctx.waitUntil(env.CLICKS.put(key, JSON.stringify({ savedAt: Date.now(), data }), { expirationTtl: ttl }).catch(() => {}));
+    }
+    return data;
+  } catch (e) {
+    if (hit && hit.data) return hit.data;
+    throw e;
+  }
 }
 
 async function getSection(env, ctx, kind, cat) {
@@ -475,8 +496,12 @@ export default {
     }
 
     if (url.pathname === '/search' || url.pathname === '/browse') {
-      try { return new Response(JSON.stringify(await catalogQuery(env, url)), { headers: CORS }); }
-      catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
+      const ttl = READ_TTL[url.pathname] || 12 * 60 * 1000;
+      const key = 'read:' + url.pathname + '?' + url.searchParams.toString();
+      try {
+        const data = await cachedJSON(env, ctx, key, ttl, () => catalogQuery(env, url));
+        return new Response(JSON.stringify(data), { headers: CORS });
+      } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
     }
 
     if (url.pathname === '/featured') {
@@ -486,9 +511,14 @@ export default {
 
     if (url.pathname === '/product') {
       const id = url.searchParams.get('id') || '';
+      if (!id) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: CORS });
       try {
-        const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(id).first();
-        return new Response(JSON.stringify(r ? rowOut(r) : { error: 'not found' }), { status: r ? 200 : 404, headers: CORS });
+        const data = await cachedJSON(env, ctx, 'prod:' + id, READ_TTL['/product'], async () => {
+          const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(id).first();
+          return r ? rowOut(r) : { error: 'not found' };
+        });
+        const ok = !!(data && data.id);
+        return new Response(JSON.stringify(data), { status: ok ? 200 : 404, headers: CORS });
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
     }
 
