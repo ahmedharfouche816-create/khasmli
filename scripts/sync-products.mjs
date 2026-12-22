@@ -32,12 +32,12 @@ if (String(process.env.FORCE || '').toLowerCase() !== 'true' && alreadyFresh()) 
   process.exit(0);
 }
 
-const CAP_PER_FAMILY = Number(process.env.CAP || 25);        // أقصى عدد من نفس نconst MAX_ITEMS = Number(process.env.MAXITEMS || 4000);احد
-const MAX_ITEMS = 4000;           // سقف أمان لإجمالي المنتجات المحفوظة
+const CAP_PER_FAMILY = Number(process.env.CAP || 25);   // أقصى عدد من نفس النوع جوه القسم الواحد
+const MAX_ITEMS = Number(process.env.MAXITEMS || 4000);   // سقف أمان لإجمالي المنتجات المحفوظة
 const MIN_SAVING = 0.50;           // نتجاهل الفروق الأقل من 50 سنت
-const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
-const MAX_ROWS_PER_FEED = 120000;        // سقف صفوف لكل خلاصة
-const MAX_MS_TOTAL = 20 * 60 * 1000;     // سقف زمني للعملية كلها
+const MAX_MS_PER_FEED = Number(process.env.MAX_MS_PER_FEED || 10 * 60 * 1000);  // سقف زمني لكل خلاصة
+const MAX_ROWS_PER_FEED = Number(process.env.MAX_ROWS || 120000);        // سقف صفوف لكل خلاصة
+const MAX_MS_TOTAL = Number(process.env.MAX_MS_TOTAL || 20 * 60 * 1000);     // سقف زمني للعملية كلها
 
 const CATEGORIES = [
   { slug: 'electronics', name: 'الإلكترونيات' },
@@ -632,6 +632,15 @@ async function writeOutput(diag) {
     console.log(`  ${c.name}: ${items.length} (شاف ${b.seen}) — أنواع: ${b.types.size}`);
   }
   const res = writeSiteData({ categories, typeNames, updated });
+
+  /* نسخة محفوظة جوه الموقع: 300 منتج بأعلى خصم، الصفحة بتعرضها لو الوركر مش متاح */
+  var savedAll = [];
+  categories.forEach(function (c) {
+    (c.items || []).forEach(function (it) { savedAll.push({ t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: it.y, c: c.slug }); });
+  });
+  savedAll.sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
+  writeFileSync('data/featured.json', JSON.stringify({ updated: updated, items: savedAll.slice(0, 300) }));
+  console.log('  النسخة المحفوظة: ' + Math.min(300, savedAll.length) + ' منتج');
   const index = JSON.parse(readFileSync('data/index.json', 'utf8'));
   index.diag = diag || [];
   writeFileSync('data/index.json', JSON.stringify(index));
