@@ -49,6 +49,26 @@
   </div>
 </footer>
 
+<nav class="tabbar" aria-label="تنقل الموقع">
+  <a class="tab" href="index.html" data-tab="home">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>الرئيسية</span>
+  </a>
+  <a class="tab" href="search.html" data-tab="search">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span>البحث</span>
+  </a>
+  <a class="tab" href="saved.html" data-tab="saved">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>المحفوظات</span>
+    <span class="tab-count" id="tab-saved-count" hidden></span>
+  </a>
+  <a class="tab" href="seen.html" data-tab="seen">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 8v5l3 2M3.6 12a8.4 8.4 0 1 0 2.6-6.1M3 4.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>اللي فتحته</span>
+  </a>
+</nav>
+
 <script>
 (function () {
   var WORKER = 'https://khasmli.ahmedharfouche816.workers.dev';
