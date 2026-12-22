@@ -1057,6 +1057,35 @@
     }).catch(function () { return useSavedSet(); });
   }
 
+  /* أول رسم فوري: طقم جاهز صغير (data/top.json) بيترسم قبل ما الوركر يرد،
+     وبعدين بيتستبدل بنتايج الوركر. بيشتغل في وضع التصفح بس — البحث بيعرض
+     حالة تحميل لحد ما الوركر يرد، عشان مفيش نتايج غلط تظهر لحظة */
+  function paintInstant() {
+    if (state.instantDone) return Promise.resolve(false);
+    state.instantDone = true;
+    return loadJSON('data/top.json').then(function (d) {
+      var items = (d.items || []).filter(passesQualityGuards).slice(0, 24);
+      if (!items.length || state.shown) return false;
+      appendCards(items);
+      var sb = stateBox();
+      if (sb) sb.hidden = true;
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  /* بنستبدل الطقم الفوري بنتايج الوركر من غير ما الصفحة تنط */
+  function swapGrid(list) {
+    var grid = gridEl();
+    if (!grid) { appendCards(list); return; }
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var h = grid.offsetHeight;
+    if (h) grid.style.minHeight = h + 'px';   /* بنحجز نفس الطول قبل ما نمسح */
+    grid.innerHTML = '';
+    state.shown = 0;
+    appendCards(list);
+    if (y) window.scrollTo(0, y);
+  }
+
   function renderRemote(reset) {
     if (state.savedSet) {
       if (!reset) {
@@ -1075,14 +1104,18 @@
       var g = gridEl();
       if (g) g.innerHTML = '';
     }
-    return remoteLoad(reset).then(function (list) {
-      state.loading = false;
-      if (reset && !list.length && state.q && !state.fb) return renderFallback();
-      appendCards(list);
-      var sb = stateBox();
-      if (sb) sb.hidden = state.shown > 0 && !state.fb;
-      if (!state.shown) showEmpty();
-      updateMore();
+    var instant = (reset && state.mode === 'browse' && !state.q && !hasFilters())
+      ? paintInstant() : Promise.resolve(false);
+    return instant.then(function (painted) {
+      return remoteLoad(reset).then(function (list) {
+        state.loading = false;
+        if (reset && !list.length && state.q && !state.fb) return renderFallback();
+        if (painted) swapGrid(list); else appendCards(list);
+        var sb = stateBox();
+        if (sb) sb.hidden = state.shown > 0 && !state.fb;
+        if (!state.shown) showEmpty();
+        updateMore();
+      });
     }).catch(function () {
       state.loading = false;
       return useSavedSet();
@@ -1216,6 +1249,7 @@
 
     state.mode = hasFilters() ? 'list' : 'browse';
     state.fb = false;
+    state.instantDone = false;
     state.shown = 0;
     state.exhausted = false;
     state.seen = {};
