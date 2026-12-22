@@ -271,24 +271,25 @@ const CORS = {
   'Content-Type': 'application/json; charset=utf-8'
 };
 
-/* dispatchSync: جدولة جيتهاب بتتأخر ساعات، فالوركر هو المسار المضمون */
+/* بنشغّل مزامنة المنتجات على جيتهاب: الجدولة بتاعة جيتهاب بتتأخر ساعات، فالوركر هو المسار المضمون */
 async function dispatchSync(env) {
   if (!env.GITHUB_DISPATCH_TOKEN) throw new Error('GITHUB_DISPATCH_TOKEN مش متظبط');
   const repo = env.GITHUB_REPO;
   const wf = env.SYNC_WORKFLOW || 'coupons.yml';
-  const res = await fetch('https://api.github.com/repos/' + repo + '/actions/workflows/' + wf + '/dispatches', {
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${wf}/dispatches`, {
     method: 'POST',
     headers: {
-      Authorization: 'Bearer ' + env.GITHUB_DISPATCH_TOKEN,
+      Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`,
       Accept: 'application/vnd.github+json',
       'User-Agent': 'khasmli-worker',
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({ ref: env.SYNC_REF || 'main' })
   });
-  if (res.status !== 204) throw new Error('dispatch ' + res.status + ': ' + (await res.text()));
+  if (res.status !== 204) throw new Error(`dispatch ${res.status}: ${await res.text()}`);
   return { dispatched: wf, at: new Date().toISOString() };
 }
+
 
 /* ===== كتالوج D1: البحث والتصفح والمنتجات المميزة ===== */
 const PAGE_SIZE = 24;
@@ -316,7 +317,12 @@ async function catalogQuery(env, url) {
   const where = [];
   const params = [];
   if (terms) {
-    for (const t of terms.split(/\s+/).filter(Boolean).slice(0, 4)) { where.push('tnorm LIKE ?'); params.push('%' + t + '%'); }
+    /* كل q معناها مرادف: بنجمعهم بـ OR، لأن العربي في الواجهة والإنجليزي في العناوين */
+    const alts = url.searchParams.getAll('q').map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean).slice(0, 8);
+    if (alts.length) {
+      where.push('(' + alts.map(function () { return 'tnorm LIKE ?'; }).join(' OR ') + ')');
+      alts.forEach(function (a) { params.push('%' + a + '%'); });
+    }
   }
   if (type) { where.push('type = ?'); params.push(type); }
   if (cat) { where.push('cat = ?'); params.push(cat); }
@@ -351,6 +357,16 @@ export default {
       }
     }
 
+    if (url.pathname === '/dispatch') {
+      const bearer = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      if (!env.SYNC_KEY || bearer !== env.SYNC_KEY) return new Response('forbidden', { status: 403 });
+      try {
+        return Response.json({ ok: true, ...(await dispatchSync(env)) });
+      } catch (e) {
+        return Response.json({ ok: false, error: e.message }, { status: 500 });
+      }
+    }
+
     if (url.pathname === '/sync') {
       // المفتاح بييجي في الهيدر مش في اللينك: اللينك بيتسجل في اللوجات وهستوري الشل وأي بروكسي في النص
       const bearer = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
@@ -365,7 +381,7 @@ export default {
       }
     }
 
-        if (url.pathname === '/search' || url.pathname === '/browse') {
+    if (url.pathname === '/search' || url.pathname === '/browse') {
       try { return new Response(JSON.stringify(await catalogQuery(env, url)), { headers: CORS }); }
       catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
     }
@@ -376,14 +392,14 @@ export default {
     }
 
     if (url.pathname === '/product') {
-      const pid = url.searchParams.get('id') || '';
+      const id = url.searchParams.get('id') || '';
       try {
-        const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(pid).first();
+        const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(id).first();
         return new Response(JSON.stringify(r ? rowOut(r) : { error: 'not found' }), { status: r ? 200 : 404, headers: CORS });
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
     }
 
-return new Response('khasmli worker ok', {
+    return new Response('khasmli worker ok', {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' }
     });
   }
