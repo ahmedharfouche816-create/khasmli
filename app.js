@@ -1146,7 +1146,7 @@
      وأول قسم بيرسم فورًا من الطقم الجاهز top.json قبل أي نداء. */
   var RAILS = [
     { id: 'deals', title: 'عروض اليوم', all: 'index.html?view=grid', sec: 'kind=deals' },
-    { id: 'deep', title: 'خصم 70% وأكثر', all: 'index.html?view=grid&disc=70', path: '/browse?sort=disc', keep: function (it) { return Math.round(discountPercent(it)) >= 70; }, more: true },
+    { id: 'deep', title: 'خصم 70% وأكثر', all: 'index.html?view=grid&disc=70', path: '/browse?sort=disc', skip: 12, keep: function (it) { return Math.round(discountPercent(it)) >= 70; } },
     { id: 'save', title: 'أكبر انخفاض في السعر', all: 'index.html?view=grid&sort=save', sec: 'kind=save' },
     { id: 'apparel', title: 'الأزياء', all: 'index.html?cat=apparel', sec: 'kind=cat&cat=apparel', cat: 'apparel' },
     { id: 'home', title: 'المنزل والحديقة', all: 'index.html?cat=home', sec: 'kind=cat&cat=home', cat: 'home' },
@@ -1439,8 +1439,9 @@
       var url = r.path ? (r.path + '&page=0') : ('/section?' + r.sec);
       return grab(url)
         .then(function (list) {
+          /* القسم ده بياخد اللي بعد أول 12 عشان ما يبقاش نسخة من عروض اليوم */
+          if (r.skip) list = list.slice(r.skip);
           if (r.keep) list = list.filter(r.keep);
-          /* قسم بفلتر ممكن ينقص، فبنجيب صفحة تانية قبل ما نستسلم */
           if (r.more && list.length < RAIL_N && r.path) {
             return grab(r.path + '&page=1').then(function (more) {
               if (r.keep) more = more.filter(r.keep);
