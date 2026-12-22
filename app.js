@@ -1121,7 +1121,8 @@
         if (raw.length < PAGE) state.exhausted = true;
         var list = raw.map(mapRemote).filter(function (it) { return priceMatch(it) && discMatch(it); });
         if (isSearch) {
-          list = rankLocal(list, res);
+          /* الوركر الجديد بيرتّب بنفسه وبيعطينا tier، فمنلمسش ترتيبه */
+          if (typeof d.tier !== 'number') list = rankLocal(list, res);
           var tier = (typeof d.tier === 'number') ? d.tier : state.localTier;
           /* مفيش ترجمة عربي؟ منقدرش نحكم على دقة المطابقة، فمنحذّرش */
           var canJudge = !!res.tr || !hasArabic(state.q);
