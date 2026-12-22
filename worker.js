@@ -375,6 +375,41 @@ async function catalogQuery(env, url) {
   return { took_ms: Date.now() - t0, page, count: rows.length, tier, products: rows.map(rowOut) };
 }
 
+/* ---------- أقسام الصفحة الرئيسية ----------
+   كل قسم بيتبني باستعلام واحد وبيتكاش في KV 6 ساعات، عشان كل زيارة للصفحة
+   ما تعملش 8 مسحات على الجدول (القراءات في الخطة المجانية محدودة). */
+const SEC_TTL = 6 * 3600 * 1000;
+const SEC_N = 12;
+const SEC_CATS = ['apparel', 'home', 'sports', 'electronics', 'beauty'];
+
+function sectionSql(kind) {
+  if (kind === 'deals') return { sql: 'SELECT * FROM products ORDER BY disc DESC LIMIT ?', bind: (n) => [n] };
+  if (kind === 'under5') return { sql: 'SELECT * FROM products WHERE price > 0 AND price < 5 ORDER BY price ASC LIMIT ?', bind: (n) => [n] };
+  if (kind === 'save') return { sql: 'SELECT * FROM products WHERE old > price ORDER BY (old - price) DESC LIMIT ?', bind: (n) => [n] };
+  if (kind === 'cat') return { sql: 'SELECT * FROM products WHERE cat = ? ORDER BY disc DESC LIMIT ?', bind: (n, cat) => [cat, n] };
+  return null;
+}
+
+async function getSection(env, ctx, kind, cat) {
+  const key = 'sec:' + kind + (kind === 'cat' ? ':' + cat : '');
+  const cached = await env.CLICKS.get(key, 'json');
+  if (cached && cached.savedAt && Date.now() - cached.savedAt < SEC_TTL && cached.data) return cached.data;
+  const spec = sectionSql(kind);
+  if (!spec) throw new Error('kind');
+  let rows = [];
+  try {
+    const st = env.DB.prepare(spec.sql).bind(...spec.bind(SEC_N, cat));
+    const rs = await st.all();
+    rows = rs.results || [];
+  } catch (e) {
+    if (cached && cached.data) return cached.data;
+    throw e;
+  }
+  const data = { kind, cat: cat || '', updated: new Date().toISOString(), count: rows.length, products: rows.map(rowOut) };
+  if (rows.length && ctx && ctx.waitUntil) ctx.waitUntil(env.CLICKS.put(key, JSON.stringify({ savedAt: Date.now(), data })));
+  return data;
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const cron = (event && event.cron) || '';
@@ -421,6 +456,21 @@ export default {
         return Response.json({ ok: true, coupons: data.coupons.length, updated: data.updated });
       } catch (e) {
         return Response.json({ ok: false, error: e.message }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === '/section') {
+      const kind = String(url.searchParams.get('kind') || 'deals');
+      const cat = String(url.searchParams.get('cat') || '');
+      const okKind = ['deals', 'under5', 'save', 'cat'].indexOf(kind) !== -1;
+      if (!okKind || (kind === 'cat' && SEC_CATS.indexOf(cat) === -1)) {
+        return new Response(JSON.stringify({ error: 'bad_request' }), { status: 400, headers: CORS });
+      }
+      try {
+        const data = await getSection(env, ctx, kind, cat);
+        return new Response(JSON.stringify(data), { headers: CORS });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: 'section_failed', detail: String(e && e.message || e).slice(0, 200) }), { status: 503, headers: CORS });
       }
     }
 
