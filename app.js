@@ -1237,7 +1237,7 @@
           ' · تحديث ' + fmtUpdated(state.index.updated) : '');
       } else {
         var word = arCount(state.items.length, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة');
-        setMeta(state.items.length ? (state.partial ? word + ' قريبة من «' + state.q + '»' : word) : '');
+        setMeta(state.fb ? '' : (state.items.length ? (state.partial ? word + ' قريبة من «' + state.q + '»' : word) : ''));
       }
       return render(true);
     });
