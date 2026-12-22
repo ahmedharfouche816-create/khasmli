@@ -203,7 +203,6 @@ button{font:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.sk-media,.sk-line,.sk-price,.sk-cta{animation:none}}
 
 /* ===== أقسام الصفحة الرئيسية ===== */
-body{overflow-x:hidden}
 body.rails-mode .bar-row,
 body.rails-mode #filters,
 body.rails-mode #grid,
@@ -216,18 +215,14 @@ body.rails-mode #state{display:none}
 .rail-all{font-size:13px;font-weight:500;color:var(--accent);white-space:nowrap}
 .rail-all:hover{text-decoration:underline}
 .rail{
-  display:block;overflow-x:auto;overflow-y:hidden;
+  display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;
   scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
-  margin-inline:calc(50% - 50vw);padding:0;scrollbar-width:none;
+  padding:2px 2px 10px;scrollbar-width:none;
 }
 .rail::-webkit-scrollbar{display:none}
-.rail-track{
-  display:flex;gap:10px;width:max-content;
-  padding:2px max(16px, calc((100vw - 1180px) / 2 + 16px)) 10px;
-}
-.rail-track .card{flex:0 0 auto;width:150px;scroll-snap-align:start}
-@media(min-width:620px){.rail-track{gap:14px}.rail-track .card{width:190px}}
-@media(min-width:1100px){.rail-track .card{width:206px}}
+.rail .card{flex:0 0 auto;width:150px;scroll-snap-align:start}
+@media(min-width:620px){.rail{gap:14px}.rail .card{width:190px}}
+@media(min-width:1100px){.rail .card{width:206px}}
 
 /* ===== أدوات الكارت: حفظ ونسخ ===== */
 .card{position:relative}
