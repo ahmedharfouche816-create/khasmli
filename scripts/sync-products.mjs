@@ -649,8 +649,27 @@ async function writeOutput(diag) {
   savedAll.sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
   writeFileSync('data/featured.json', JSON.stringify({ updated: updated, items: savedAll.slice(0, 300) }));
   console.log('  النسخة المحفوظة: ' + Math.min(300, savedAll.length) + ' منتج');
+  /* مزامنة D1: الفرق بس، عشان نفضل جوه حصة الـ100 ألف صف في اليوم */
+  let d1 = null;
+  try {
+    const mod = await import('./sync-d1.mjs');
+    const rows = [];
+    categories.forEach(function (c) {
+      (c.items || []).forEach(function (it) {
+        rows.push({ id: it.id, title: it.t, type: typeNames[it.y] || '', cat: c.slug,
+          price: it.p, old: it.o, disc: Math.round(discountPercent(it)), img: it.i, url: it.u, upd: updated });
+      });
+    });
+    d1 = await mod.syncD1(rows, { updated: updated });
+    console.log('  D1: ' + JSON.stringify(d1));
+  } catch (e) {
+    d1 = { error: String(e && e.message || e).slice(0, 300) };
+    console.log('  D1 فشل: ' + d1.error);
+  }
+
   const index = JSON.parse(readFileSync('data/index.json', 'utf8'));
   index.diag = diag || [];
+  if (d1) index.d1 = d1;
   writeFileSync('data/index.json', JSON.stringify(index));
   console.log(`  إجمالي: ${res.total} منتج، ${res.types} نوع، ${res.files} ملف (اتمسح ${res.removed})`);
 }
