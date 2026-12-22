@@ -121,147 +121,372 @@
     return out;
   }
 
-  /* عربي → إنجليزي: كل صف [كلمات عربي], [كلمات إنجليزي] — أي كلمة في الإنجليزي تكفي */
+  /* عربي → إنجليزي: كل صف [كلمات عربي], [كلمات إنجليزي] — أي كلمة في الإنجليزي تكفي
+     مرتبة بالأقسام، وأهم كلمة إنجليزي الأول في كل صف */
   var SEARCH_SYN = [
-    /* إلكترونيات */
-    [['سماعة', 'سماعات', 'سماعه', 'سماعات اذن', 'هيدفون', 'هيدفونات', 'هيدسيت', 'ايربودز', 'ايربود', 'جراب اذن'], ['headphone', 'earphone', 'earbuds', 'headset', 'airpods']],
-    [['شاحن', 'شواحن', 'شاحن موبايل', 'شاحن سريع', 'تشارجر'], ['charger', 'charging', 'adapter']],
-    [['باور بانك', 'بطارية', 'بطاريه', 'بطاريات', 'شاحن متنقل'], ['power bank', 'battery', 'powerbank']],
-    [['كابل', 'كيبل', 'وصلة', 'وصله', 'وصلات', 'سلك'], ['cable', 'cord', 'wire']],
-    [['موبايل', 'جوال', 'هاتف', 'تليفون', 'موبايلات', 'هواتف'], ['phone', 'mobile', 'smartphone', 'cellphone']],
-    [['ايفون', 'ابل'], ['iphone', 'apple']],
-    [['شاومي', 'موي'], ['xiaomi', 'redmi', 'poco']],
-    [['سامسونج'], ['samsung']],
-    [['لابتوب', 'لاب توب', 'كمبيوتر محمول', 'نوت بوك'], ['laptop', 'notebook']],
-    [['كمبيوتر', 'كومبيوتر', 'بي سي'], ['computer', 'pc']],
-    [['تابلت', 'ايباد'], ['tablet', 'ipad']],
-    [['كيبورد', 'لوحة مفاتيح'], ['keyboard']],
-    [['ماوس', 'ماوسه', 'فارة'], ['mouse']],
-    [['شاشة', 'شاشه', 'مونيتور'], ['monitor', 'display', 'screen']],
-    [['تلفزيون', 'تليفزيون'], ['tv', 'television']],
-    [['كاميرا', 'كاميرات', 'كاميره'], ['camera']],
-    [['درون', 'طائرة تصوير'], ['drone']],
-    [['بطاقة', 'بطاقه', 'كارت', 'كارت ميموري', 'بطاقة ذاكرة', 'بطاقه ذاكره', 'ميموري', 'ذاكرة', 'ذاكره', 'فلاشة', 'فلاشه'], ['card', 'memory', 'flash', 'sd', 'tf', 'microsd']],
-    [['فلاش ديسك', 'فلاشة usb'], ['flash drive', 'usb', 'jump drive']],
-    [['كفر', 'جراب', 'غطاء موبايل', 'كفرات'], ['case', 'cover']],
-    [['شاشة حماية', 'شاشه حمايه', 'زجاج حماية'], ['screen protector', 'tempered glass']],
-    [['سبيكر', 'مكبر صوت', 'مكبرات', 'سماعة خارجية'], ['speaker']],
-    [['مايك', 'ميكروفون'], ['microphone', 'mic']],
-    [['راوتر', 'راوتر واي فاي'], ['router']],
-    [['هارد', 'هارد ديسك', 'اس اس دي'], ['hard drive', 'ssd', 'storage']],
-    [['بروجيكتور', 'بروجكتر', 'جهاز عرض'], ['projector']],
-    [['بلايستيشن', 'بلاي ستيشن', 'سوني'], ['playstation', 'console']],
-    [['مروحة', 'مروحه'], ['fan', 'cooling']],
-    /* أزياء */
-    [['تيشيرت', 'تيشيرتات', 'تي شيرت', 'تشيرت', 'تيشرت'], ['t shirt', 'tee', 'tshirt']],
-    [['قميص', 'قمصان', 'قميص رجالي', 'قميص حريمي'], ['shirt']],
-    [['بلوزة', 'بلوزه', 'بلوزات', 'بلوز'], ['blouse', 'shirt']],
-    [['توب', 'توبس'], ['top', 'tops']],
-    [['فستان', 'فساتين'], ['dress', 'dresses']],
-    [['هودي', 'هودى', 'سويت شيرت'], ['hoodie', 'sweatshirt']],
-    [['جاكيت', 'جاكت', 'معطف', 'بالطو'], ['jacket', 'coat']],
-    [['بنطلون', 'بنطالون', 'بنطلونات'], ['pants', 'trousers']],
-    [['جينز', 'جينزات'], ['jeans', 'denim']],
-    [['شورت', 'شورتات'], ['shorts']],
-    [['بدلة', 'بدله', 'طقم رسمي'], ['suit', 'uniform']],
-    [['بولو', 'قميص بولو'], ['polo']],
-    [['فيست', 'تانك توب', 'مشد', 'كورسيه'], ['vest', 'tank top', 'singlet']],
-    [['ملابس', 'هدوم', 'لبس'], ['clothing', 'apparel', 'wear']],
-    [['رجالي'], ['men', 'mens', 'man']],
-    [['نسائي', 'حريمي'], ['women', 'womens', 'woman', 'female']],
-    [['اطفال', 'بيبي', 'ولادي', 'بناتي'], ['kids', 'baby', 'children', 'child']],
-    [['حذاء', 'احذية', 'جزمة', 'جزمه', 'كوتشي', 'سنيكرز'], ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear']],
-    [['صندل', 'صنادل', 'شبشب', 'شباشب'], ['sandals', 'slippers']],
-    [['شنطة', 'شنطه', 'حقيبة', 'حقيبه', 'شنط', 'حقائب', 'جزدان'], ['bag', 'handbag', 'backpack', 'tote', 'duffle', 'duffel', 'luggage']],
-    [['محفظة', 'محفظه', 'بورتفوي'], ['wallet', 'purse']],
-    [['شنطة سفر', 'شنطه سفر', 'حقيبة سفر', 'ترولي'], ['luggage', 'suitcase', 'weekender', 'duffle']],
-    [['كاب', 'قبعة', 'قبعه', 'طاقية'], ['cap', 'hat']],
-    [['طرحة', 'حجاب', 'شال', 'ايشارب'], ['scarf', 'hijab', 'shawl']],
-    [['جوارب', 'شرابات', 'شراب'], ['socks', 'sock']],
-    [['حزام', 'احزمة'], ['belt']],
-    [['نظارة', 'نظارات', 'سن جلاس'], ['glasses', 'sunglasses', 'eyewear']],
-    /* منزل ومطبخ */
-    [['حلة', 'حله', 'حلل', 'كسرولة', 'كسروله', 'طنجرة'], ['pot', 'saucepan', 'cookware', 'pan']],
-    [['مقلاة', 'مقلاية', 'طاسة', 'طاسه'], ['frying pan', 'skillet', 'pan']],
-    [['كوب', 'كوباية', 'مج', 'اكواب', 'مجات'], ['mug', 'cup', 'tumbler', 'glass']],
-    [['ترمس', 'كوب حراري'], ['tumbler', 'thermos', 'vacuum cup']],
-    [['طبق', 'اطباق', 'صحن', 'صحون'], ['plate', 'dish', 'bowl']],
-    [['شوكة', 'سكينة', 'معلقة', 'شوك وسكاكين', 'ادوات مائدة', 'طقم مائدة'], ['fork', 'knife', 'spoon', 'flatware', 'cutlery', 'silverware']],
-    [['مطحنة', 'مطحنه', 'توابل', 'فلفل'], ['grinder', 'mill', 'pepper', 'salt']],
-    [['مصفاة', 'مصفاه', 'صفاية'], ['strainer', 'colander']],
-    [['عصارة', 'عصاره', 'خلاط', 'عصارة فواكه'], ['juicer', 'juice', 'blender']],
-    [['ميزان', 'ميزان مطبخ'], ['scale']],
-    [['ترمومتر', 'ميزان حرارة', 'ثرمومتر'], ['thermometer', 'temperature']],
-    [['صينية', 'صينيه', 'قوالب'], ['pan', 'tray', 'mold', 'mould']],
-    [['مفرش', 'مفارش', 'سفرة', 'مفرش سفرة'], ['placemat', 'mat', 'coaster', 'doily']],
-    [['سجادة', 'سجاده', 'سجاد', 'موكيت'], ['rug', 'carpet']],
-    [['ستارة', 'ستائر'], ['curtain']],
-    [['وسادة', 'وساده', 'مخدة', 'مخده', 'كوشة'], ['pillow', 'cushion']],
-    [['مرتبة', 'مرتبه', 'سرير'], ['mattress', 'bed']],
-    [['كنبة', 'كنبه', 'صالون'], ['sofa', 'couch']],
-    [['كرسي', 'كراسي'], ['chair', 'stool']],
-    [['ترابيزة', 'ترابيزه', 'طاولة', 'طاوله', 'مكتب'], ['table', 'desk']],
-    [['لمبة', 'لمبه', 'اضاءة', 'اضاءه', 'نجفة', 'اباجورة'], ['lamp', 'light', 'lighting']],
-    [['ديكور', 'زينة', 'ديكورات'], ['decor', 'decoration', 'ornament']],
-    [['شيشة', 'شيشه', 'اركيلة'], ['hookah', 'shisha']],
-    [['منظم', 'منظمات', 'علاقة', 'علاقه', 'تخزين'], ['storage', 'organizer', 'hanger']],
-    [['ادوات', 'عدة', 'عدة يدوية', 'شنيور'], ['tool', 'tools', 'drill']],
-    [['سكين', 'سكاكين', 'ساطور'], ['knife', 'knives']],
-    [['زجاجة', 'زجاجه', 'بولة', 'بوله', 'علبة', 'علبه'], ['bottle', 'jar', 'container']],
-    [['قلاية', 'قلاية هوائية', 'اير فراير'], ['fryer']],
-    /* رياضة */
-    [['رياضة', 'رياضه', 'جيم', 'فتنس', 'لياقة', 'لياقه'], ['sport', 'sports', 'fitness', 'gym', 'workout', 'training']],
-    [['جري', 'ركض', 'ماراثون'], ['running', 'run', 'marathon', 'jogging']],
-    [['كورة', 'كرة سلة', 'كورة قدم', 'بسكتبول'], ['basketball', 'football', 'soccer', 'jersey']],
-    [['دراجة', 'دراجه', 'عجلة', 'بسكليت'], ['bicycle', 'bike', 'cycling', 'cycle']],
-    [['يوجا'], ['yoga']],
-    [['تخييم', 'خيمة', 'خيمه', 'كامبينج'], ['camping', 'tent', 'hiking']],
-    [['صيد', 'سمك'], ['fishing']],
-    [['طاقة شمسية', 'طاقه شمسيه', 'الواح شمسية', 'لوح شمسي', 'سولار'], ['solar', 'panel']],
+    /* ملابس وأزياء */
+    [['تيشيرت','تيشرت','تي شيرت','تشيرت'], ['t-shirt','t shirt','shirt','tee']],
+    [['قميص','قمصان','قميص رجالي'], ['shirt','blouse','button']],
+    [['بلوزة','بلوز','بلوزات'], ['blouse','shirt','top']],
+    [['توب','توبس','كروب توب'], ['top','crop','cami']],
+    [['فستان','فساتين','dress'], ['dress','gown','frock']],
+    [['فستان سهرة','فساتين سهرة','فستان زفاف','فستان فرح'], ['evening dress','prom','wedding dress','gown']],
+    [['هودي','سويت شيرت','هودي هود'], ['hoodie','hooded','sweatshirt','sweater']],
+    [['بلوفر','بلوفرات','سويتر','كنزة'], ['sweater','pullover','knit','jumper']],
+    [['كارديجان','كاردن','جاكيت صوف'], ['cardigan','knit','sweater']],
+    [['جاكيت','جاكت','معطف','بالطو','جاكيتات'], ['jacket','coat','outerwear','parka']],
+    [['بليزر','بليزر رجالي','جاكيت رسمي'], ['blazer','suit','jacket']],
+    [['بنطلون','بنطالون','بنطلونات','سروال'], ['pants','trousers','pant']],
+    [['جينز','جينزات','بنطلون جينز'], ['jeans','denim']],
+    [['شورت','شورتات'], ['shorts','short']],
+    [['جيبة','جيبات','تنورة','تنانير'], ['skirt','skirts']],
+    [['بدلة','طقم رسمي','بدلة رجالي'], ['suit','tuxedo','blazer','formal']],
+    [['بولو','قميص بولو'], ['polo']],
+    [['فيست','تانك توب','كروب','حمالة'], ['vest','tank','camisole','sleeveless']],
+    [['سوتيان','حمالات صدر','برا'], ['bra','bralette','lingerie']],
+    [['ملابس داخلية','اندر وير','كلوت'], ['underwear','panties','briefs','lingerie']],
+    [['بيجامة','بيجامات','ملابس نوم'], ['pajamas','pajama','sleepwear','nightwear']],
+    [['روب','برنس حمام','رداء'], ['robe','bathrobe','nightgown']],
+    [['ملابس','هدوم','لبس','ملابس نسائية'], ['clothing','clothes','apparel','wear','outfit']],
+    [['طقم','طقم ملابس','سيت'], ['set','suit','outfit','two piece']],
+    [['رياضي','ملابس رياضية','تراك سوت'], ['sportswear','tracksuit','activewear','gym']],
+    [['يونيفورم','زي مدرسي','زي شغل'], ['uniform','school','workwear']],
+    [['عباية','عبايات','جلباب','قفطان'], ['abaya','kaftan','caftan','jalabiya']],
+    [['حجاب','طرحة','ايشارب','شال','خمار'], ['hijab','scarf','shawl','headscarf']],
+    [['جوارب','شرابات','شراب','كلسات'], ['socks','sock','stockings','tights']],
+    [['حزام','احزمة','حزام جلد'], ['belt','waistband']],
+    [['كاب','قبعة','طاقية','برنيطة'], ['cap','hat','beanie','bucket']],
+    [['ربطة عنق','كرافتة','بابيون'], ['tie','necktie','bowtie']],
+    [['كمامة','ماسك وجه','كمامات'], ['mask','face mask']],
+    [['قفاز','قفازات','جوانتي'], ['gloves','glove','mitten']],
+    /* أحذية وشنط */
+    [['حذاء','احذية','جزمة','جزم','كوتشي','كوتشيات','شوز','سنيكرز','جزم رياضية'], ['shoes','shoe','sneakers','footwear','trainers']],
+    [['كعب عالي','كعب','حذاء نسائي بكعب','هاي هيل'], ['heels','high heels','pumps','stiletto']],
+    [['بوت','بوتات','هاف بوت','حذاء طويل'], ['boots','boot','ankle boots']],
+    [['صندل','صنادل','شبشب','شباشب','خفس'], ['sandals','slippers','flip flop','slides']],
+    [['كروكس','شبشب طبي'], ['crocs','clogs','slippers']],
+    [['حذاء رياضي','احذية رياضية','حذاء جري','حذاء كرة'], ['sneakers','running shoes','sports shoes','trainers']],
+    [['شنطة','شنط','حقيبة','حقائب','باج'], ['bag','bags','handbag','handbags','purse']],
+    [['شنطة يد','شنطة كتف','شنطة نسائية'], ['handbag','shoulder bag','tote','crossbody']],
+    [['شنطة ظهر','باك باك','حقيبة ظهر','ظهر'], ['backpack','backpacks','rucksack','daypack']],
+    [['شنطة سفر','حقيبة سفر','ترولي','جنطة سفر'], ['luggage','suitcase','travel bag','duffle','trolley']],
+    [['محفظة','بورتفوي','جزدان','كاش'], ['wallet','purse','card holder']],
+    [['حقيبة مدرسية','شنطة مدرسة','شنطة كتب'], ['school bag','backpack','bookbag']],
+    [['كيس','اكياس','شنطة قماش'], ['bag','pouch','tote','sack']],
+    [['علبة نظارة','جراب نظارة'], ['glasses','case']],
+    [['حزام شنطة','ستراب','شرابة'], ['strap','belt','shoulder strap']],
+    /* ساعات ومجوهرات */
+    [['ساعة','ساعات','ساعة يد'], ['watch','watches','wristwatch']],
+    [['ساعة ذكية','سمارت ووتش','ساعة رياضية'], ['smart watch','smartwatch','watch']],
+    [['ساعة حائط','ساعة حيطان'], ['wall clock','clock']],
+    [['منبه','ساعة منبه','ساعة مكتب'], ['alarm clock','clock','desk clock']],
+    [['سلسلة','قلادة','عقد'], ['necklace','chain','pendant','necklaces']],
+    [['خاتم','خواتم','دبلة'], ['ring','rings','band']],
+    [['اسورة','غوايش','انسيال','سوارة'], ['bracelet','cuff']],
+    [['حلق','اقراط','حلقان'], ['earring','earrings','stud']],
+    [['مجوهرات','مجوهرات نسائية','جواهر'], ['jewelry','jewellery']],
+    [['ذهب','ذهبي'], ['gold','golden']],
+    [['فضة','فضي'], ['silver','sterling']],
+    [['الماس','ألماظ','زركون'], ['diamond','zircon','crystal','rhinestone']],
+    [['لؤلؤ'], ['pearl']],
+    [['طقم مجوهرات','طقم اكسسوار'], ['jewelry']],
+    [['اكسسوارات','اكسسوار','زينة شخصية'], ['accessories','jewelry','ornament']],
+    [['مشبك شعر','بكل','توكة'], ['hair clip','hairpin']],
+    [['تاج','اكليل','تاج عروسة'], ['crown','tiara','headpiece']],
+    [['خلخال','خلاخيل'], ['ankle','chain','bracelet']],
+    /* موبايل وإلكترونيات */
+    [['موبايل','جوال','هاتف','تليفون','موبايلات','هواتف','محمول'], ['phone','smartphone','mobile','cellphone']],
+    [['ايفون','ابل','اي فون'], ['iphone','apple']],
+    [['شاومي','موي','ريدمي','بوكو'], ['xiaomi','redmi','poco']],
+    [['سامسونج','سامسونغ'], ['samsung','galaxy']],
+    [['اوبو','فيفو','ريلمي','هونر','هواوي'], ['oppo','vivo','honor','huawei']],
+    [['سماعة','سماعات','سماعات اذن','هيدفون','هيدفونات','هيدسيت'], ['earphone','earphones','headphone','headphones','headset','earbuds']],
+    [['ايربودز','ايربود','سماعة بلوتوث','سماعة لاسلكية'], ['earbuds','airpods','tws','bluetooth']],
+    [['سماعة خارجية','سبيكر','مكبر صوت','مكبرات'], ['speaker','speakers','soundbar','bluetooth speaker']],
+    [['مايك','ميكروفون','ميك'], ['microphone','mic']],
+    [['شاحن','شواحن','شاحن موبايل','شاحن سريع','تشارجر'], ['charger','charging','adapter','chargers']],
+    [['باور بانك','بطارية','بطاريات','شاحن متنقل'], ['power bank','battery','batteries']],
+    [['كابل','كيبل','وصلة','وصلات','سلك شحن','كورد'], ['cable','cord','wire','usb cable']],
+    [['كفر','جراب','غطاء موبايل','كفرات','كفر موبايل'], ['case','cover','phone case','shell']],
+    [['شاشة حماية','زجاج حماية','اسكرينة'], ['screen protector','tempered glass','protective film']],
+    [['حامل موبايل','ستاند موبايل','حامل تليفون'], ['stand','bracket','mount']],
+    [['بطاقة ذاكرة','ميموري','ذاكرة','كارت ميموري','فلاشة'], ['memory card','sd card','micro sd','tf card']],
+    [['فلاش ديسك','فلاشة usb','يو اس بي'], ['usb flash','flash drive','usb drive','pendrive']],
+    [['راوتر','واي فاي','راوتر واي فاي','مقوي شبكة'], ['router','wifi','modem','repeater']],
+    [['شاشة','مونيتور','monitor'], ['monitor','display','screen']],
+    [['تلفزيون','تليفزيون','تلفاز'], ['tv','television','smart tv']],
+    [['كاميرا','كاميرات','كاميره'], ['camera','cameras','webcam']],
+    [['كاميرا مراقبة','كاميرا حماية','كاميرا تجسس'], ['security camera','ip camera','cctv','surveillance']],
+    [['درون','طائرة تصوير','دрон'], ['drone','quadcopter']],
+    [['مثبت','جيمبال','ستابليزر'], ['gimbal','stabilizer']],
+    [['ترايبود','حامل كاميرا','ستاند كاميرا'], ['tripod','stand']],
+    [['بروجيكتور','بروجكتر','جهاز عرض'], ['projector']],
+    [['سماعة راس','هيدفون جيمنج'], ['gaming headset','headset','headphone']],
+    [['ريموت','ريموت كنترول','جهاز تحكم'], ['remote','remote control','controller']],
+    [['رسيفر','ستالايت'], ['receiver','satellite']],
+    [['محول','ادابتر','مشترك كهرباء','فيشة'], ['adapter','converter','plug']],
+    [['بطارية شمسية','طاقة شمسية','الواح شمسية','لوح شمسي','سولار'], ['solar','solar panel','photovoltaic']],
+    [['مروحة','مروحة مكتب'], ['fan','ventilator']],
+    /* كمبيوتر وألعاب */
+    [['لابتوب','لاب توب','كمبيوتر محمول','نوت بوك'], ['laptop','notebook','laptops']],
+    [['كمبيوتر','كومبيوتر','بي سي','ديسك توب'], ['computer','pc','desktop']],
+    [['تابلت','تابليت','ايباد'], ['tablet','tablets','ipad']],
+    [['كيبورد','لوحة مفاتيح','كيبورد ميكانيكي'], ['keyboard','keyboards','keycap']],
+    [['ماوس','ماوسه','فارة','ماوس جيمنج'], ['mouse','mice','gaming mouse']],
+    [['هارد','هارد ديسك','اس اس دي','هارد خارجي'], ['hard drive','ssd','hdd','storage']],
+    [['رام','ذاكرة كمبيوتر'], ['ram','memory']],
+    [['كارت شاشة','جرافيك'], ['graphics card','gpu','video card']],
+    [['كارت صوت','سبيكر كمبيوتر'], ['sound card','speaker']],
+    [['بلوتوث','لاسلكي','وايرلس'], ['bluetooth','wireless']],
+    [['بلايستيشن','بلاي ستيشن','سوني','اكس بوكس'], ['playstation','console','xbox','ps5']],
+    [['يد تحكم','دراع','جويستيك'], ['controller','gamepad','joystick']],
+    [['لعبة كمبيوتر','العاب فيديو'], ['video game','gaming','game']],
+    [['ويب كام','كاميرا كمبيوتر'], ['webcam','camera']],
+    [['يو بي اس','ups'], ['ups','uninterruptible']],
+    [['طابعة','برنتر','حبر طابعة'], ['printer','ink','toner']],
+    [['مروحة كمبيوتر','تبريد','كولر'], ['cooler','cooling','fan']],
+    [['كيبورد عربي','لوحة مفاتيح عربي'], ['arabic keyboard','keyboard']],
+    /* سيارات وأدوات */
+    [['سيارة','سيارات','عربية','كماليات سيارات'], ['car','auto','automotive','vehicle']],
+    [['كفر سيارة','غطاء سيارة','مفارش سيارة'], ['car cover','seat cover','car mat']],
+    [['كاميرا سيارة','داش كام'], ['dash cam','car camera','dvr']],
+    [['حامل موبايل سيارة','مثبت موبايل سيارة'], ['mount']],
+    [['شاحن سيارة'], ['car charger','charger']],
+    [['اطارات','كاوتش','عجلة'], ['tire','tyre','wheel']],
+    [['ادوات','عدة','عدة يدوية','شنيور','درل'], ['tool','tools','drill','toolkit']],
+    [['مفك','مفكات','مفك براغي'], ['screwdriver','screwdrivers','screw']],
+    [['مفتاح انجليزي','مفتاح ربط','بنسة','زرجينة'], ['pliers','clamp']],
+    [['شاكوش','مطرقة'], ['hammer']],
+    [['مسدس شمع','مسدس غراء','شمع لاصق'], ['glue']],
+    [['شريط لاصق','لاصق','سيلوتيب'], ['tape','adhesive','duct tape']],
+    [['منشار','صاروخ','جلاخة'], ['saw','grinder','cutter']],
+    [['متر','شريط قياس','ميزان ليزر'], ['ruler']],
+    [['لمبة','لمبات','اضاءة','نجفة','اباجورة'], ['lamp','light','lights','lighting','bulb']],
+    [['لمبة ليد','اضاءة ليد'], ['led','led light']],
+    [['كشاف','torch','flashlight'], ['flashlight','torch','headlamp']],
+    /* منزل ومفروشات */
+    [['مفرش','مفارش','مفرش سرير','مفرش سفرة'], ['mat','placemat','tablecloth','bedspread']],
+    [['ملاية','ملايات','شرشف','شراشف'], ['sheet','bedding','linen']],
+    [['غطاء سرير','لحاف','بطانية','بطاطين'], ['blanket','quilt','duvet','comforter']],
+    [['وسادة','مخدة','كوشة','خدادية'], ['pillow','pillowcase','cushion']],
+    [['كسوة وسادة','غطاء مخدة'], ['pillowcase','cushion cover','pillow cover']],
+    [['مرتبة','سرير'], ['mattress','bed','bed frame']],
+    [['سجادة','سجاد','موكيت','سجادات'], ['rug','carpet','carpets','mat']],
+    [['ستارة','ستائر'], ['curtain','curtains','drape']],
+    [['كنبة','صالون','اريكة','كنب'], ['sofa','couch','sofa cover','sectional']],
+    [['كرسي','كراسي','كرسي مكتب','كرسي سفرة'], ['chair','chairs','stool','seat']],
+    [['ترابيزة','طاولة','مكتب','طاولات'], ['table','desk','tables']],
+    [['دولاب','خزانة','خزنة','رف','رفوف','مكتبة'], ['cabinet','wardrobe','shelf','shelves','closet']],
+    [['مرآة','مرايا'], ['mirror','mirrors']],
+    [['فازة','مزهرية','اصيص','زرع صناعي'], ['vase','planter','pot','flower pot']],
+    [['ديكور','ديكورات','زينة'], ['decor','decoration','ornament','decorative']],
+    [['لوحة','لوحات','برواز','فريم'], ['painting','picture frame','poster','wall art']],
+    [['شمعة','شمع','شمعدان'], ['candle','candles','candle holder']],
+    [['بخور','عود','فواحة','معطر جو'], ['incense','oud','diffuser','fragrance']],
+    [['منظم','منظمات','علاقة','تخزين','منظم ادراج'], ['storage','organizer','hanger']],
+    [['سلة','سلال','صندوق تخزين','كارتونة'], ['basket','storage box','bin','container']],
+    [['خطاف','هوك','مسمار','مسامير'], ['hook','hooks','nail','screw']],
+    [['ساعة حائط','مرايا حائط'], ['wall clock','wall mirror','wall']],
+    [['طقم حمام','ستارة حمام','سجادة حمام'], ['bath mat','shower curtain']],
+    [['فوطة','فوط','منشفة','مناشف'], ['towel','towels','bath towel']],
+    [['ممسحة','مساحة','مكنسة','مقشة','جردل'], ['mop','broom','brush','bucket']],
+    [['منظف','منظفات','صابون سائل','كلور'], ['cleaner','cleaning','detergent','soap']],
+    [['موزع صابون','ديسينسر'], ['dispenser']],
+    [['سلك مواعين','ليفة','اسفنجة'], ['sponge','scrubber']],
+    [['علاقة ملابس','شماعة','مشابك'], ['hanger','clothes hanger','clips']],
+    [['مكواة','مكواة بخار','طاولة كوي'], ['iron','ironing board']],
+    [['دفاية','سخان','مشعاع'], ['heater','radiator']],
+    [['مكيف','تكييف','مكيف صحراوي'], ['air conditioner','conditioner']],
+    [['منقي هواء','فلتر هواء','مرطب جو'], ['air purifier','filter','humidifier']],
+    [['مكنسة كهربائية','فاكيوم'], ['vacuum','vacuum cleaner']],
+    /* مطبخ وأدوات مائدة */
+    [['حلة','حلل','كسرولة','طنجرة','طقم حلل'], ['pot','cookware','saucepan','stockpot']],
+    [['طاسة','مقلاة','مقلاية','تيفال'], ['frying pan','pan','skillet','wok']],
+    [['كوب','كوباية','مج','اكواب','مجات','كوب سيراميك'], ['cup','mug','cups','mugs']],
+    [['كوب حراري','ترمس','ترموس'], ['tumbler','thermos','vacuum flask','flask']],
+    [['طبق','اطباق','صحن','صحون','سلطانية','بولة'], ['plate','plates','dish','bowl']],
+    [['طقم مائدة','طقم سفرة','ادوات مائدة'], ['dinnerware','tableware','dinner set','plate set']],
+    [['شوكة','سكينة','معلقة','شوك وسكاكين','ملاعق'], ['fork','knife','spoon','cutlery','flatware']],
+    [['سكين','سكاكين','ساطور','سكينة تقطيع'], ['knife','knives','cleaver']],
+    [['لوح تقطيع','قطاعة','بورد'], ['cutting board','chopping board','board']],
+    [['مبشرة','فرامة','قطاعة خضار'], ['grater','slicer','chopper','mandoline']],
+    [['مصفاة','صفاية'], ['strainer','colander','drainer']],
+    [['مضرب بيض','خافق','وير'], ['whisk','egg beater','mixer']],
+    [['ملقاط','مغرفة','كاتش','سباتولا'], ['spatula','ladle','tongs','turner']],
+    [['عصارة','عصارة فواكه','عصارة يدوية'], ['juicer','squeezer','juice']],
+    [['ميزان','ميزان مطبخ','ميزان رقمي'], ['scale','kitchen scale','weighing']],
+    [['ترمومتر','ميزان حرارة','ثرمومتر'], ['thermometer','temperature']],
+    [['صينية','قوالب','قالب كيك'], ['tray','baking pan','mold','mould','cake mold']],
+    [['قوالب ثلج','قوالب سيليكون'], ['ice mold','silicone mold','mold']],
+    [['برطمان','برطمانات','علبة','علب'], ['jar','jars','container','box']],
+    [['زجاجة','قربة ماء','تيرموس ماء'], ['bottle','flask']],
+    [['منظم مطبخ','رف مطبخ','منظم توابل'], ['kitchen organizer','spice rack','rack']],
+    [['مرش','مصفاة شاي','فلتر'], ['filter','tea strainer','strainer']],
+    [['مفرمة','فرامة لحمة','مفرمة لحم'], ['meat grinder','grinder','mincer']],
+    [['حوض','بانيو','مواسير','خلاط مياه'], ['sink','faucet','tap','basin']],
+    [['مريلة','مريلة مطبخ','افرهول'], ['apron','kitchen apron']],
+    [['قفاز فرن','قفازات حرارية','حمالة قدر'], ['oven mitt','oven glove','pot holder']],
+    [['مشبك','مشابك غسيل','مشبك طعام'], ['clip','clips','peg']],
+    [['سلك','شبكة','سلك تنظيف'], ['wire','mesh','rack']],
+    /* أجهزة مطبخ */
+    [['قلاية','قلاية هوائية','اير فراير','قلاية بدون زيت'], ['air fryer','fryer','deep fryer']],
+    [['غلاية','كاتل','غلاية ماء'], ['kettle','electric kettle','water boiler']],
+    [['توستر','محمصة خبز','محمصة'], ['toaster','bread maker','toaster oven']],
+    [['خلاط','بلندر','خلاط يدوي'], ['blender','mixer','smoothie']],
+    [['محضر طعام','كيتشن ماشين','عجان'], ['food processor','kitchen machine']],
+    [['ماكينة قهوة','الة قهوة','اسبريسو','مكينة اسبريسو'], ['coffee machine','espresso','coffee maker','coffee']],
+    [['مطحنة قهوة','مطحنة بن','مطحنة توابل'], ['coffee grinder','grinder','mill']],
+    [['ميكروويف','مايكروويف'], ['microwave','microwave oven']],
+    [['فرن','فرن كهربائي','شواية'], ['oven','grill','toaster oven']],
+    [['ثلاجة','براد','فريزر'], ['refrigerator','fridge','freezer']],
+    [['غسالة','غسالة اطباق','غسالة ملابس'], ['washing machine','dishwasher','washer']],
+    [['سخان مياه','سخان كهربائي'], ['water heater','heater','boiler']],
+    [['مضخة مياه','موتور مياه'], ['water pump','pump']],
+    [['فلتر مياه','فلاتر مياه'], ['water filter','filter','purifier']],
+    [['مكنسة سيارة','مكنسة صغيرة'], ['vacuum']],
+    [['مروحة سقف','مروحة حائط'], ['ceiling fan','fan']],
+    /* رياضة ولياقة */
+    [['رياضة','جيم','فتنس','لياقة'], ['fitness','gym','sport','sports','workout','training']],
+    [['جري','ركض','ماراثون'], ['running','run','jogging','marathon']],
+    [['كورة','كورة قدم','كرة سلة','بسكتبول','كورة يد'], ['football','soccer','basketball','ball']],
+    [['دراجة','عجلة','بسكليت','دراجة هوائية'], ['bicycle','bike','cycling','cycle']],
+    [['يوجا','سجادة يوجا'], ['yoga','yoga mat','pilates']],
+    [['دمبل','اثقال','دامبل','بار'], ['dumbbell','dumbbells','weights','barbell']],
+    [['مقعد وزن','بنش','جهاز رياضي'], ['bench','weight bench','gym equipment']],
+    [['حبل نط','حبل قفز'], ['jump rope','skipping rope','rope']],
+    [['قفاز ملاكمة','ملاكمة','كيس ملاكمة'], ['boxing','boxing gloves']],
+    [['تخييم','خيمة','كامبينج'], ['camping','tent','outdoor','hiking']],
+    [['صيد','سمك','سنارة','صنارة'], ['fishing','fishing rod','fish']],
+    [['سباحة','نظارة سباحة','عوامة'], ['swimming','swim','goggles','pool']],
+    [['تنس','مضرب تنس','بيتلمينتون','بادل'], ['tennis','racket','badminton','paddle']],
+    [['سكيت','سكوتر','رولر','ترامبولين'], ['skateboard','scooter','roller','trampoline']],
+    [['حماية','واقي ركبة','خوذة','واقي'], ['protective','knee pad','helmet','guard']],
+    [['زجاجة مياه','شاكر بروتين','زجاجة رياضية'], ['shaker']],
+    [['ساعة رياضية','تراكر لياقة'], ['smart watch','band']],
     /* جمال وعناية */
-    [['مكواة شعر', 'مكواه شعر', 'مكواة', 'مكواه', 'سيشوار', 'استشوار', 'بيبي ليس'], ['straightener', 'curling', 'iron', 'hair dryer']],
-    [['كيرلي', 'تجعيد'], ['curling', 'curler']],
-    [['فرشاة شعر', 'فرشاة', 'فرش', 'مشط'], ['brush', 'comb']],
-    [['مكياج', 'ميك اب'], ['makeup', 'cosmetic']],
-    [['فرش مكياج', 'فرشاة مكياج'], ['makeup brush', 'brush set']],
-    [['باليت', 'ظلال عيون'], ['palette', 'eyeshadow']],
-    [['كريم', 'مرطب', 'لوشن'], ['cream', 'lotion', 'moisturizer']],
-    [['عطر', 'برفان', 'برفوم', 'عطور'], ['perfume', 'fragrance', 'cologne']],
-    [['بخور', 'عود'], ['incense', 'oud']],
-    [['شامبو', 'بلسم'], ['shampoo', 'conditioner']],
-    [['شعر'], ['hair']],
-    [['بشرة', 'بشره', 'سكين كير'], ['skin', 'skincare', 'face']],
-    [['اظافر', 'مانيكير'], ['nail', 'manicure']],
-    [['حلاقة', 'حلاقه', 'ماكينة حلاقة', 'موس', 'دقن'], ['shaving', 'shaver', 'razor', 'beard', 'trimmer']],
-    [['فرشاة اسنان', 'اسنان', 'معجون'], ['toothbrush', 'tooth', 'dental']],
-    [['صابون', 'غسول'], ['soap', 'cleanser', 'wash']],
-    [['مزيل عرق', 'ديودرانت'], ['deodorant', 'antiperspirant']],
-    [['واقي شمس', 'صن بلوك'], ['sunscreen', 'sunblock', 'spf']],
-    /* ساعات ومجوهرات وألعاب */
-    [['ساعة', 'ساعه', 'ساعات', 'ساعة يد', 'ساعة ذكية'], ['watch', 'clock']],
-    [['سلسلة', 'سلسله', 'قلادة', 'قلاده'], ['necklace', 'chain', 'pendant']],
-    [['خاتم', 'خواتم', 'دبلة'], ['ring']],
-    [['اسورة', 'اسوره', 'غوايش', 'انسيال'], ['bracelet', 'bangle']],
-    [['حلق', 'اقراط', 'حلقان'], ['earring', 'earrings']],
-    [['مجوهرات', 'ذهب', 'فضة'], ['jewelry', 'jewellery', 'gold', 'silver']],
-    [['لعبة', 'لعبه', 'العاب'], ['toy', 'toys', 'game', 'puzzle']],
-    [['هدية', 'هدايا', 'جيفت'], ['gift', 'present']],
-    [['كريسماس', 'عيد الميلاد', 'عيد ميلاد'], ['christmas', 'xmas', 'holiday', 'birthday']],
-    [['هالوين'], ['halloween']],
-    /* صفات عامة */
-    [['رخيص', 'ارخص'], ['cheap', 'budget']],
-    [['جديد', 'جديدة', 'احدث'], ['new', 'latest']],
-    [['اصلي', 'اوريجنال'], ['original', 'genuine']],
-    [['صغير', 'ميني'], ['mini', 'small', 'portable']],
-    [['كبير', 'جامبو'], ['large', 'big', 'jumbo']],
-    [['معدن', 'ستانلس', 'استانلس'], ['stainless', 'metal', 'steel']],
-    [['زجاج', 'كريستال'], ['glass', 'crystal']],
-    [['خشب', 'خشبي'], ['wood', 'wooden']],
-    [['قطن', 'قطني'], ['cotton']],
-    [['جلد', 'جلدي'], ['leather', 'pu']],
-    [['حراري', 'عازل'], ['insulated', 'thermal', 'vacuum']],
-    [['لاسلكي', 'بلوتوث'], ['wireless', 'bluetooth']],
-    [['قابل للشحن'], ['rechargeable', 'usb']]
+    [['مكواة شعر','سيشوار','استشوار','بيبي ليس'], ['hair straightener','flat iron','straightener','iron','hair dryer']],
+    [['كيرلي','تجعيد','مكواة تجعيد'], ['curling','curler','curling iron']],
+    [['فرشاة شعر','فرشاة','مشط','مشاط'], ['brush','comb','hair brush']],
+    [['مكياج','ميك اب','مستحضرات تجميل'], ['makeup','cosmetic','cosmetics']],
+    [['فرش مكياج','فرشاة مكياج','طقم فرش'], ['makeup brush','brush set','brushes']],
+    [['باليت','ظلال عيون','ايشادو'], ['palette','eyeshadow','shadow']],
+    [['روج','أحمر شفاه','احمر شفايف','ليب ستيك'], ['lipstick','lip']],
+    [['ماسكارا','مسكرة','رموش'], ['eyelash','lashes']],
+    [['كونسيلر','كريم اساس','فاونديشن','بودرة'], ['concealer','foundation','powder']],
+    [['بلاشر','هايلايتر','هاي لايت'], ['blush']],
+    [['كريم','مرطب','لوشن','كريم بشرة'], ['cream','lotion']],
+    [['سيروم','امبول','فيتامين سي'], ['serum','vitamin c']],
+    [['ماسك وجه','ماسك','اقنعة'], ['face mask','mask']],
+    [['غسول وجه','منظف بشرة','تونر'], ['cleanser','toner']],
+    [['عطر','برفان','برفوم','عطور','برفانات'], ['perfume','fragrance','parfum']],
+    [['شامبو','بلسم','حمام كريم'], ['shampoo','conditioner','hair mask']],
+    [['زيت شعر','زيت جوز الهند','زيت'], ['hair oil','oil']],
+    [['بشرة','سكين كير','العناية بالبشرة'], ['skin','skincare','face care']],
+    [['اظافر','مانيكير','طلاء اظافر','مقص اظافر'], ['nail','nails','manicure','nail polish']],
+    [['حلاقة','ماكينة حلاقة','موس','دقن','لحية'], ['shaving','shaver','razor','beard','trimmer']],
+    [['فرشاة اسنان','اسنان','معجون','خيط اسنان'], ['toothbrush','dental','tooth']],
+    [['صابون','غسول','صابون طبيعي'], ['soap','cleanser','wash']],
+    [['مزيل عرق','ديودرانت','انتيسبرانت'], ['underarm','sweat','spray']],
+    [['واقي شمس','صن بلوك','كريم شمس'], ['sunscreen','sunblock','spf']],
+    [['شفاه','ترطيب شفايف','بلسم شفاه'], ['lip','lips']],
+    [['مرآة مكياج','مرآة يد'], ['makeup mirror','mirror']],
+    [['حقيبة مكياج','شنطة مكياج','منظم مكياج'], ['cosmetic bag']],
+    [['شمع ازالة شعر','واكس','ازالة الشعر'], ['wax','hair removal','epilator']],
+    /* أطفال وألعاب */
+    [['اطفال','بيبي','ولادي','بناتي','للاطفال'], ['kids','baby','children','child','infant']],
+    [['لعبة','العاب','لعبة اطفال','تويز'], ['toy','toys','game','puzzle']],
+    [['دمية','عرايس','باربي'], ['doll','dolls','plush','stuffed']],
+    [['ليجو','مكعبات','بازل'], ['lego','building blocks','blocks','puzzle']],
+    [['عربة اطفال','عربة بيبي','ستولر'], ['stroller','baby stroller','pram']],
+    [['كرسي سيارة','كرسي اطفال'], ['car seat','baby seat','booster']],
+    [['سرير اطفال','مهد'], ['baby bed','crib','cot']],
+    [['رضاعة','ببرونة'], ['bottle']],
+    [['حفاضات','بامبرز'], ['diaper','diapers','nappy']],
+    [['مصاصة','تيتينة','عضاضة'], ['soother']],
+    [['ملابس اطفال','هدوم اطفال','طقم بيبي'], ['baby clothes','baby set']],
+    [['حقيبة اطفال','شنطة مدرسة اطفال'], ['school bag','backpack']],
+    [['ادوات مدرسية','مقلمة','كشكول','دفتر رسم'], ['stationery','pencil case','notebook','school supplies']],
+    [['قلم','اقلام','قلم رصاص','اقلام ملونة'], ['pen','pens','pencil','marker']],
+    [['الوان','تلوين','دفتر رسم'], ['crayon','colors','coloring','paint']],
+    /* مناسبات ومواسم */
+    [['هدية','هدايا','جيفت','هدية رجالي'], ['gift','gifts','present','gift box']],
+    [['عيد ميلاد','كريسماس','عيد الميلاد','xmas'], ['birthday','christmas','xmas','holiday']],
+    [['هالوين','تنكر','زي تنكري'], ['halloween','costume','cosplay']],
+    [['زفاف','فرح','عرس','عروسة','عريس'], ['wedding','bridal','bride','groom']],
+    [['خطوبة','خاتم خطوبة','دبلة فرح'], ['engagement','ring','wedding ring']],
+    [['رمضان','فانوس رمضان','زينة رمضان'], ['ramadan','lantern','eid']],
+    [['عيد الفطر','عيد الاضحي','العيد'], ['eid','festival','holiday']],
+    [['تخرج','حفلة تخرج'], ['graduation','party','ceremony']],
+    [['حفلة','بارتي','ديكور حفلة'], ['party','celebration','decorations']],
+    [['شتاء','شتوي','ملابس شتاء'], ['winter','warm','thermal']],
+    [['صيف','صيفي','ملابس صيف'], ['summer','beach','cool']],
+    [['سفر','رحلات','حقيبة سفر'], ['travel','trip','luggage','travel bag']],
+    [['مدرسة','العودة للمدرسة','مستلزمات مدرسة'], ['school','back to school','student']],
+    [['مكتب','شغل','مكتبي'], ['office','desk','business']],
+    /* ألوان وصفات */
+    [['اسود','سوداء'], ['black']],
+    [['ابيض','بيضاء'], ['white']],
+    [['احمر','حمراء'], ['red']],
+    [['ازرق','زرقاء'], ['blue']],
+    [['اخضر','خضراء'], ['green']],
+    [['اصفر','صفراء'], ['yellow']],
+    [['وردي','بمبي','زهري'], ['pink','rose']],
+    [['بني','بني غامق'], ['brown','coffee']],
+    [['رمادي','رمادي غامق'], ['grey','gray']],
+    [['بيج','كريمي'], ['beige','cream','khaki']],
+    [['بنفسجي','موف'], ['purple','violet','lavender']],
+    [['برتقالي'], ['orange']],
+    [['ذهبي','دهبي'], ['gold','golden']],
+    [['فضي','سيلفر'], ['silver']],
+    [['ملون','متعدد الالوان'], ['colorful','multicolor','color']],
+    [['رخيص','ارخص','اقتصادي'], ['cheap','budget','affordable']],
+    [['جديد','جديدة','احدث','موديل جديد'], ['new','latest','2026']],
+    [['اصلي','اوريجنال','ماركة'], ['original','genuine','brand']],
+    [['صغير','ميني','حجم صغير'], ['mini','small','portable']],
+    [['كبير','جامبو','حجم كبير'], ['large','big','jumbo','oversized']],
+    [['معدن','ستانلس','استانلس','فولاذ'], ['stainless','metal','steel']],
+    [['زجاج','كريستال'], ['glass','crystal']],
+    [['خشب','خشبي'], ['wood','wooden']],
+    [['قطن','قطني'], ['cotton']],
+    [['جلد','جلدي'], ['leather','pu']],
+    [['حراري','عازل','حافظ حرارة'], ['insulated','thermal','vacuum']],
+    [['قابل للشحن','شحن usb'], ['rechargeable','usb']],
+    [['مقاوم للماء','ضد الماء','ووتر بروف'], ['waterproof','water resistant','ipx']],
+    [['لاسلكي','بلوتوث','بدون سلك'], ['wireless','bluetooth','cordless']],
+    [['قابل للطي','يطوي','محمول'], ['foldable','folding','portable']],
+    [['مقاس','مقاسات','سايز'], ['size','sizes','plus size']],
+    [['رجالي','للرجال'], ['men','mens','male']],
+    [['نسائي','حريمي','للنساء','ستاتي'], ['women','womens','female','ladies']],
+    [['يونيسكس','للجنسين'], ['unisex','couple']],
+    /* إضافات */
+    [['نظارة','نظارات','سن جلاس','نظارة شمس','نظارة شمسية'], ['glasses','sunglasses','eyewear','eyeglass']],
+    [['بلايز','بلوزات نسائية'], ['blouse','top','shirt']],
+    [['شيشة','اركيلة','معسل'], ['hookah','smoking']],
+    [['منزل','بيت','ادوات منزلية','مستلزمات المنزل'], ['home','household','house']],
+    [['مطبخ','ادوات مطبخ','مستلزمات مطبخ'], ['kitchen','cookware','kitchenware']],
+    [['حمام','ادوات حمام','مستلزمات حمام'], ['bathroom','bath','toilet']],
+    [['غرفة نوم','اوضة نوم','سرير وغرفة'], ['bedroom','bed','bedding']],
+    [['اوضة','غرفة','اوض'], ['room','home','furniture']],
+    [['اثاث','موبيليا','فرش بيت'], ['furniture','home furniture','sofa']],
+    [['سفرة','طعام','اكل'], ['dining','food','tableware']],
+    [['قهوة','بن','كافيه'], ['coffee','coffee bean','espresso']],
+    [['شاي','براد شاي','كوب شاي'], ['tea','teapot','tea set']],
+    [['حلويات','كيك','خبز','معجنات'], ['cake','baking','dessert','bread']],
+    [['بهارات','توابل','ملح','فلفل'], ['spice','spices','pepper','salt']],
+    [['عسل','مربى','مكسرات'], ['honey','jam','nuts']],
+    [['مياه','ماء','فلتر مياه'], ['water','filter']],
+    [['كهرباء','كهربائي','ادوات كهربائية'], ['electric','electrical','power']],
+    [['بلاستيك','سيليكون','مطاط'], ['plastic','silicone','rubber']],
+    [['ورق','كرتون','تغليف'], ['paper','cardboard']],
+    [['خياطة','ماكينة خياطة','ادوات خياطة'], ['sewing','sewing machine']],
+    [['حياكة','تريكو','صوف'], ['knitting','crochet','wool','yarn']],
+    [['رسم','فن','ادوات رسم','فرشاة رسم'], ['painting','art','drawing','brush']],
+    [['موسيقى','الة موسيقية','جيتار','بيانو'], ['music','guitar','piano','instrument']],
+    [['كتب','كتاب','مذكرات'], ['book','books','notebook']],
+    [['حيوانات','كلب','قط','قطة'], ['pet','dog','cat','animal']],
+    [['حديقة','زراعة','نباتات','بذور'], ['garden','plant','seeds','gardening']],
+    [['طيور','عصافير','قفص'], ['bird','cage','parrot']],
+    [['سمك زينة','حوض سمك'], ['fish tank','aquarium','fish']],
   ];
 
   /* كلمات إنجليزي مكتوبة ورا بعضها أو مختصرة */
@@ -574,6 +799,11 @@
       var items = res.items.filter(function (it) {
         return priceMatch(it) && discMatch(it) && typeMatch(it);
       });
+      if (state.q && !items.length) {
+        state.fb = true;
+        items = base.filter(function (it) { return priceMatch(it) && discMatch(it) && typeMatch(it); });
+        showFallbackNote();
+      }
       if (state.sort !== 'saving' || !state.q) sortList(items);
       state.items = items;
     });
@@ -721,26 +951,44 @@
     return WORKER + path + (parts.length ? '?' + parts.join('&') : '');
   }
 
-  /* بنحوّل الاستعلام العربي لمصطلحات إنجليزي، لأن عناوين المنتجات إنجليزي */
+  /* بنحوّل الاستعلام العربي لمصطلحات إنجليزي، لأن عناوين المنتجات إنجليزي.
+     بنجرّب العبارة (٣ أو ٢ كلمة) كوحدة واحدة الأول، وبعدين كل كلمة لوحدها بأشكالها */
   function remoteTerms(q) {
     var toks = normText(q).split(' ').filter(Boolean).slice(0, 4);
     var out = [];
-    toks.forEach(function (t) {
-      var alts = (typeof SEARCH_SYN_IDX !== 'undefined' && SEARCH_SYN_IDX[t]) || [];
-      if (alts.length) { alts.slice(0, 4).forEach(function (a) { out.push(a); }); }
-      else out.push(t);
-    });
+    var push = function (t) { if (t && out.indexOf(t) === -1) out.push(t); };
+    var i = 0;
+    while (i < toks.length && out.length < 8) {
+      var took = false;
+      for (var n = 3; n >= 2 && !took; n--) {
+        if (i + n > toks.length) continue;
+        var phrase = toks.slice(i, i + n).join(' ');
+        if (/^[a-z0-9 ]+$/.test(phrase)) continue;
+        var hit = SEARCH_SYN_IDX[phrase];
+        if (hit && hit.length) { hit.slice(0, 6).forEach(push); i += n; took = true; }
+      }
+      if (took) continue;
+      var t = toks[i];
+      if (/^[a-z0-9]+$/.test(t)) { push(t); i++; continue; }
+      var alts = [];
+      arForms(t).forEach(function (f) {
+        (SEARCH_SYN_IDX[f] || []).forEach(function (a) { if (alts.indexOf(a) === -1) alts.push(a); });
+      });
+      if (alts.length) alts.slice(0, 6).forEach(push);
+      else push(t);
+      i++;
+    }
     return out.slice(0, 8);
   }
 
   function remoteLoad(reset) {
     if (reset) { state.rpage = 0; state.exhausted = false; }
-    var path = state.q ? '/search' : '/browse';
+    var path = (state.q && !state.fb) ? '/search' : '/browse';
     var qs = ['page=' + state.rpage];
     if (state.cat) qs.push('cat=' + encodeURIComponent(state.cat));
     if (state.fType) qs.push('type=' + encodeURIComponent(state.fType));
     if (state.sort === 'cheap') qs.push('sort=price');
-    if (state.q) {
+    if (state.q && !state.fb) {
       remoteTerms(state.q).forEach(function (t) { qs.push('q=' + encodeURIComponent(t)); });
     }
     return fetch(WORKER + path + '?' + qs.join('&'), { cache: 'no-store' }).then(function (r) {
@@ -761,12 +1009,12 @@
     setMeta('نسخة محفوظة');
     return loadJSON('data/featured.json').then(function (d) {
       var q = (state.q || '').toLowerCase();
-      var items = (d.items || []).filter(function (it) {
+      var base = (d.items || []).filter(function (it) {
         if (state.cat && it.c !== state.cat) return false;
-        if (!priceMatch(it) || !discMatch(it)) return false;
-        if (q && String(it.t).toLowerCase().indexOf(q) < 0) return false;
-        return true;
-      });
+        return priceMatch(it) && discMatch(it);
+      }).sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
+      var items = q ? base.filter(function (it) { return String(it.t).toLowerCase().indexOf(q) >= 0; }) : base;
+      if (q && !items.length) { items = base; state.fb = true; showFallbackNote(); }
       state._saved = items;
       var grid = gridEl();
       if (grid) grid.innerHTML = '';
@@ -778,6 +1026,35 @@
       if (!state.shown) showEmpty();
       updateMore();
     }).catch(function () { showEmpty(); });
+  }
+
+  /* مفيش نتائج مطابقة: بنعرض أقرب حاجة عندنا (الأعلى خصم في نفس القسم) بدل صفحة فاضية */
+  function showFallbackNote() {
+    var sb = stateBox();
+    if (!sb) return;
+    var grid = gridEl();
+    if (grid && sb.parentNode && sb.nextElementSibling !== grid) sb.parentNode.insertBefore(sb, grid);
+    sb.hidden = false;
+    var cn = state.cat ? (catMeta(state.cat) || {}).name : '';
+    setState('مفيش نتائج مطابقة لـ «' + state.q + '»',
+      'دي أقرب حاجة عندنا دلوقتي' + (cn ? ' في ' + cn : '') + ' — الأعلى خصمًا. جرّب كلمة تانية أو شوف الأقسام.');
+  }
+
+  function renderFallback() {
+    state.fb = true;
+    state.exhausted = false;
+    setMeta('');
+    showFallbackNote();
+    var g = gridEl();
+    if (g) g.innerHTML = '';
+    state.shown = 0;
+    return remoteLoad(true).then(function (list) {
+      appendCards(list);
+      var sb = stateBox();
+      if (sb) sb.hidden = false;
+      if (!state.shown) showEmpty();
+      updateMore();
+    }).catch(function () { return useSavedSet(); });
   }
 
   function renderRemote(reset) {
@@ -800,9 +1077,10 @@
     }
     return remoteLoad(reset).then(function (list) {
       state.loading = false;
+      if (reset && !list.length && state.q && !state.fb) return renderFallback();
       appendCards(list);
       var sb = stateBox();
-      if (sb) sb.hidden = state.shown > 0;
+      if (sb) sb.hidden = state.shown > 0 && !state.fb;
       if (!state.shown) showEmpty();
       updateMore();
     }).catch(function () {
@@ -937,6 +1215,7 @@
     if (hero) hero.hidden = !!(state.cat || state.q || hasFilters());
 
     state.mode = hasFilters() ? 'list' : 'browse';
+    state.fb = false;
     state.shown = 0;
     state.exhausted = false;
     state.seen = {};
