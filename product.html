@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>منتج — عروضك اليومية</title>
+<meta name="description" content="صورة المنتج وسعره الحقيقي من علي إكسبريس، بالسعر القديم والجديد. الشراء والدفع على علي إكسبريس.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="plex-ar-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html">
+      <svg class="mark" viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/><path d="M12 20.5l5 5 11-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>عروضك اليومية</span>
+    </a>
+    <a class="icon-btn" href="index.html" aria-label="رجوع للمتجر" title="رجوع">
+      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</header>
+
+<main class="wrap pdp" id="pdp">
+  <div id="pdp-card" aria-live="polite">
+    <div class="pdp-grid">
+      <div class="pdp-media"><div class="sk-media" style="aspect-ratio:1/1"></div></div>
+      <div class="pdp-info">
+        <div class="sk-line" style="height:18px;width:80%"></div>
+        <div class="sk-line" style="height:18px;width:60%"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-row">
+    <span>عروضك اليومية © 2026</span>
+    <span class="foot-links">
+      <a href="disclosure.html">الإفصاح</a>
+      <a href="index.html">كل المنتجات</a>
+    </span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var WORKER = 'https://khasmli.ahmedharfouche816.workers.dev';
+  var box = document.getElementById('pdp-card');
+  var id = '';
+  try { id = new URLSearchParams(location.search).get('id') || ''; } catch (e) {}
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function money(n) {
+    var v = Number(n);
+    if (!isFinite(v)) return '';
+    return '$' + (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, '');
+  }
+  function fail(title, text) {
+    box.innerHTML = '<div class="state"><b>' + esc(title) + '</b><p>' + esc(text) +
+      ' <a href="index.html">شوف كل المنتجات</a></p></div>';
+  }
+
+  if (!id) { fail('اللينك مش كامل', 'مفيش رقم منتج في اللينك.'); return; }
+
+  fetch(WORKER + '/product?id=' + encodeURIComponent(id), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (p) {
+      if (!p || !p.id) throw new Error('empty');
+      var price = Number(p.p) || 0;
+      var old = Number(p.o) || 0;
+      var off = old > price ? Math.round(100 * (old - price) / old) : 0;
+      document.title = String(p.t || '').slice(0, 70) + ' — عروضك اليومية';
+      box.innerHTML = '<div class="pdp-grid">' +
+        '<a class="pdp-media" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">' +
+          '<img src="' + esc(p.i) + '" alt="' + esc(p.t) + '" referrerpolicy="no-referrer">' +
+        '</a>' +
+        '<div class="pdp-info">' +
+          '<h1>' + esc(p.t) + '</h1>' +
+          '<div class="pdp-price">' +
+            '<span class="price">' + money(price) + '</span>' +
+            (old > price ? '<span class="old">' + money(old) + '</span>' : '') +
+            (off ? '<span class="pdp-off">-' + off + '%</span>' : '') +
+          '</div>' +
+          '<a class="cta pdp-cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">شوف على علي إكسبريس</a>' +
+          '<p class="pdp-note">السعر بالدولار زي ما هو في علي إكسبريس. السعر النهائي والدفع بيتم على علي إكسبريس، ' +
+          'وإحنا بناخد عمولة من اللينك والسعر ما بيتغيرش بسببها.</p>' +
+        '</div>' +
+      '</div>';
+    })
+    .catch(function () { fail('المنتج مش موجود', 'يمكن اتشال من الكتالوج أو اللينك قديم.'); });
+})();
+</script>
+</body>
+</html>
