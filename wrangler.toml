@@ -2,10 +2,17 @@ name = "khasmli"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
-# كرون يومي الساعة 6 الصبح بتوقيت القاهرة (4 UTC)
+# كرون يومي للكوبونات (4 UTC = 6 الصبح القاهرة) + كرون كل ساعة بيفتح مزامنة المنتجات على جيتهاب
+# جدولة جيتهاب نفسها بتفضل شغالة كخط تاني، والجارد بيمنع تكرار بيانات نفس اليوم
 [triggers]
-crons = ["0 4 * * *"]
+crons = ["0 4 * * *", "0 * * * *"]
 
 [[kv_namespaces]]
 binding = "CLICKS"
-id = "PUT_KV_NAMESPACE_ID_HERE"
+id = "1aedee306be746a89fc48e7e40ae8482"
+
+# كتالوج المنتجات: البحث والتصفح من D1
+[[d1_databases]]
+binding = "DB"
+database_name = "khasmli_catalog"
+database_id = "3c5b9e43-409c-46f9-b885-5a4ca0b4ab7a"
