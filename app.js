@@ -1017,12 +1017,14 @@
         if (tr && hasArabic(t)) return;   /* العربي ملوش لازمة لما عندنا ترجمة */
         push(t);
       });
-      return { terms: out.slice(0, 8), tr: tr };
+      var phrase = tr || normText(q);
+      var andTerms = (words.length >= 2 && words.length <= 4) ? words.slice(0, 4) : (phrase ? [phrase] : []);
+      return { terms: out.slice(0, 8), tr: tr, phrase: phrase, andTerms: andTerms };
     });
   }
 
   /* بنقول للزائر إحنا بحثنا بالكلمة دي (نص بس، مش HTML) */
-  function showTranslated(tr) {
+  function showTranslated(tr, loose) {
     var form = document.getElementById('search-form');
     if (!form || !form.parentNode) return;
     var el = document.getElementById('tr-note');
@@ -1032,9 +1034,15 @@
       el.style.cssText = 'font-size:12px;line-height:1.5;color:#6b7280;margin:4px 0 0;padding:0 2px';
       form.parentNode.insertBefore(el, form.nextSibling);
     }
-    if (!tr || !state.q) { el.hidden = true; el.textContent = ''; return; }
-    el.hidden = false;
-    el.textContent = 'بنبحث بالكلمة دي: ' + tr.slice(0, 80);
+    el.textContent = '';
+    var line = function (txt) {
+      var d = document.createElement('div');
+      d.textContent = txt;   /* نص بس، مفيش HTML */
+      el.appendChild(d);
+    };
+    if (tr && state.q) line('بنبحث بالكلمة دي: ' + tr.slice(0, 80));
+    if (loose && state.q) line('مفيش مطابقة دقيقة للكلمة دي — دي أقرب حاجة عندنا، الأعلى خصمًا.');
+    el.hidden = !el.childNodes.length;
   }
 
   function remoteTerms(q) {
@@ -1065,6 +1073,30 @@
     return out.slice(0, 8);
   }
 
+  /* ترتيب محلي احتياطي: نفس منطق الطبقات، بس على اللي رجع من الوركر.
+     بنستخدمه لما الوركر ما بيرجّعش tier (نسخة قديمة) */
+  function rankLocal(list, res) {
+    var phrase = String(res.phrase || '').toLowerCase();
+    var terms = (res.andTerms || []).filter(Boolean);
+    if (!phrase && !terms.length) { state.localTier = 0; return list; }
+    var scored = list.map(function (it, i) {
+      var t = String(it.t || '').toLowerCase();
+      var ph = !!(phrase && t.indexOf(phrase) !== -1);
+      var hit = 0;
+      terms.forEach(function (w) { if (t.indexOf(w) !== -1) hit++; });
+      var tier = ph ? 3 : ((terms.length && hit === terms.length) ? 2 : 1);
+      var pos = t.indexOf(terms[0] || phrase);
+      if (pos < 0) pos = 9999;
+      return { it: it, tier: tier, pos: pos, i: i };
+    });
+    scored.sort(function (a, b) {
+      return (b.tier - a.tier) || (Math.floor(a.pos / 25) - Math.floor(b.pos / 25)) ||
+        (discountPercent(b.it) - discountPercent(a.it)) || (a.i - b.i);
+    });
+    state.localTier = scored.length ? scored[0].tier : 0;
+    return scored.map(function (x) { return x.it; });
+  }
+
   function remoteLoad(reset) {
     if (reset) { state.rpage = 0; state.exhausted = false; }
     var path = (state.q && !state.fb) ? '/search' : '/browse';
@@ -1076,10 +1108,9 @@
     var termsReady = isSearch ? searchTerms(state.q) : Promise.resolve({ terms: [], tr: '' });
     return termsReady.then(function (res) {
       if (isSearch) {
+        if (res.phrase) qs.push('phrase=' + encodeURIComponent(res.phrase));
+        (res.andTerms || []).forEach(function (t) { qs.push('and=' + encodeURIComponent(t)); });
         res.terms.forEach(function (t) { qs.push('q=' + encodeURIComponent(t)); });
-        showTranslated(res.tr);
-      } else {
-        showTranslated('');
       }
       return fetch(WORKER + path + '?' + qs.join('&'), { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1088,7 +1119,17 @@
         var raw = d.products || [];
         state.rpage++;
         if (raw.length < PAGE) state.exhausted = true;
-        return raw.map(mapRemote).filter(function (it) { return priceMatch(it) && discMatch(it); });
+        var list = raw.map(mapRemote).filter(function (it) { return priceMatch(it) && discMatch(it); });
+        if (isSearch) {
+          list = rankLocal(list, res);
+          var tier = (typeof d.tier === 'number') ? d.tier : state.localTier;
+          /* مفيش ترجمة عربي؟ منقدرش نحكم على دقة المطابقة، فمنحذّرش */
+          var canJudge = !!res.tr || !hasArabic(state.q);
+          showTranslated(res.tr, canJudge && tier <= 1 && raw.length > 0);
+        } else {
+          showTranslated('');
+        }
+        return list;
       });
     });
   }
