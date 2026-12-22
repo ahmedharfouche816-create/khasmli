@@ -271,9 +271,69 @@ const CORS = {
   'Content-Type': 'application/json; charset=utf-8'
 };
 
+/* dispatchSync: جدولة جيتهاب بتتأخر ساعات، فالوركر هو المسار المضمون */
+async function dispatchSync(env) {
+  if (!env.GITHUB_DISPATCH_TOKEN) throw new Error('GITHUB_DISPATCH_TOKEN مش متظبط');
+  const repo = env.GITHUB_REPO;
+  const wf = env.SYNC_WORKFLOW || 'coupons.yml';
+  const res = await fetch('https://api.github.com/repos/' + repo + '/actions/workflows/' + wf + '/dispatches', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + env.GITHUB_DISPATCH_TOKEN,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'khasmli-worker',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ ref: env.SYNC_REF || 'main' })
+  });
+  if (res.status !== 204) throw new Error('dispatch ' + res.status + ': ' + (await res.text()));
+  return { dispatched: wf, at: new Date().toISOString() };
+}
+
+/* ===== كتالوج D1: البحث والتصفح والمنتجات المميزة ===== */
+const PAGE_SIZE = 24;
+
+function rowOut(r) {
+  return { id: r.id, t: r.title, ty: r.type, c: r.cat, p: r.price, o: r.old, d: r.disc, i: r.img, u: r.url };
+}
+
+async function getFeatured(env, ctx) {
+  const cached = await env.CLICKS.get('featured', 'json');
+  if (cached && cached.savedAt && Date.now() - cached.savedAt < 6 * 3600 * 1000) return cached.data;
+  const rs = await env.DB.prepare('SELECT * FROM products ORDER BY disc DESC LIMIT 300').all();
+  const data = { updated: new Date().toISOString(), products: (rs.results || []).map(rowOut) };
+  if (ctx && ctx.waitUntil && data.products.length) ctx.waitUntil(env.CLICKS.put('featured', JSON.stringify({ savedAt: Date.now(), data })));
+  return data;
+}
+
+async function catalogQuery(env, url) {
+  const t0 = Date.now();
+  const terms = (url.searchParams.getAll('q').join(' ') || '').trim().toLowerCase();
+  const type = url.searchParams.get('type');
+  const cat = url.searchParams.get('cat');
+  const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10) || 0);
+  const sort = url.searchParams.get('sort') === 'price' ? 'price ASC' : 'disc DESC';
+  const where = [];
+  const params = [];
+  if (terms) {
+    for (const t of terms.split(/\s+/).filter(Boolean).slice(0, 4)) { where.push('tnorm LIKE ?'); params.push('%' + t + '%'); }
+  }
+  if (type) { where.push('type = ?'); params.push(type); }
+  if (cat) { where.push('cat = ?'); params.push(cat); }
+  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const sql = 'SELECT * FROM products ' + w + ' ORDER BY ' + sort + ' LIMIT ' + PAGE_SIZE + ' OFFSET ' + (page * PAGE_SIZE);
+  const rs = await env.DB.prepare(sql).bind(...params).all();
+  return { took_ms: Date.now() - t0, page, count: (rs.results || []).length, products: (rs.results || []).map(rowOut) };
+}
+
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(refreshOffers(env).catch((e) => console.error('cron refresh failed:', e.message)));
+    const cron = (event && event.cron) || '';
+    if (cron === '0 4 * * *') {
+      ctx.waitUntil(refreshOffers(env).catch((e) => console.error('cron refresh failed:', e.message)));
+      return;
+    }
+    ctx.waitUntil(dispatchSync(env).catch((e) => console.error('cron dispatch failed:', e.message)));
   },
 
   async fetch(request, env, ctx) {
@@ -305,7 +365,25 @@ export default {
       }
     }
 
-    return new Response('khasmli worker ok', {
+        if (url.pathname === '/search' || url.pathname === '/browse') {
+      try { return new Response(JSON.stringify(await catalogQuery(env, url)), { headers: CORS }); }
+      catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
+    }
+
+    if (url.pathname === '/featured') {
+      try { return new Response(JSON.stringify(await getFeatured(env, ctx)), { headers: CORS }); }
+      catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
+    }
+
+    if (url.pathname === '/product') {
+      const pid = url.searchParams.get('id') || '';
+      try {
+        const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(pid).first();
+        return new Response(JSON.stringify(r ? rowOut(r) : { error: 'not found' }), { status: r ? 200 : 404, headers: CORS });
+      } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
+    }
+
+return new Response('khasmli worker ok', {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' }
     });
   }
