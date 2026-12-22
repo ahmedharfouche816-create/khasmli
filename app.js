@@ -721,12 +721,29 @@
     return WORKER + path + (parts.length ? '?' + parts.join('&') : '');
   }
 
+  /* بنحوّل الاستعلام العربي لمصطلحات إنجليزي، لأن عناوين المنتجات إنجليزي */
+  function remoteTerms(q) {
+    var toks = normText(q).split(' ').filter(Boolean).slice(0, 4);
+    var out = [];
+    toks.forEach(function (t) {
+      var alts = (typeof SEARCH_SYN_IDX !== 'undefined' && SEARCH_SYN_IDX[t]) || [];
+      if (alts.length) { alts.slice(0, 4).forEach(function (a) { out.push(a); }); }
+      else out.push(t);
+    });
+    return out.slice(0, 8);
+  }
+
   function remoteLoad(reset) {
     if (reset) { state.rpage = 0; state.exhausted = false; }
     var path = state.q ? '/search' : '/browse';
-    var params = { page: state.rpage, q: state.q, cat: state.cat, type: state.fType,
-                   sort: state.sort === 'cheap' ? 'price' : '' };
-    return fetch(workerURL(path, params), { cache: 'no-store' }).then(function (r) {
+    var qs = ['page=' + state.rpage];
+    if (state.cat) qs.push('cat=' + encodeURIComponent(state.cat));
+    if (state.fType) qs.push('type=' + encodeURIComponent(state.fType));
+    if (state.sort === 'cheap') qs.push('sort=price');
+    if (state.q) {
+      remoteTerms(state.q).forEach(function (t) { qs.push('q=' + encodeURIComponent(t)); });
+    }
+    return fetch(WORKER + path + '?' + qs.join('&'), { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }).then(function (d) {
