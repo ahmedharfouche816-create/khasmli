@@ -24,7 +24,10 @@
     loading: false,
     exhausted: false,
     pending: [],
-    lastTypes: []
+    lastTypes: [],
+    remote: true,
+    rpage: 0,
+    savedSet: false
   };
 
   /* ---------- أدوات ---------- */
@@ -691,7 +694,108 @@
     });
   }
 
+  /* ---------- وضع السيرفر: البحث والتصفح من الوركر، ومعاه نسخة محفوظة ---------- */
+  var WORKER = 'https://khasmli.ahmedharfouche816.workers.dev';
+
+  function typeIndexMap() {
+    if (state._tmap) return state._tmap;
+    var m = {};
+    ((state.index && state.index.types) || []).forEach(function (t) { m[t.name] = t.y; });
+    state._tmap = m;
+    return m;
+  }
+
+  function mapRemote(r) {
+    var tm = typeIndexMap();
+    return { t: r.t, p: r.p, o: r.o, i: r.i, u: r.u, c: r.c, _id: r.id,
+             y: (tm[r.ty] !== undefined ? tm[r.ty] : 0) };
+  }
+
+  function workerURL(path, params) {
+    var parts = [];
+    Object.keys(params).forEach(function (k) {
+      var val = params[k];
+      if (val === '' || val === null || val === undefined) return;
+      parts.push(k + '=' + encodeURIComponent(val));
+    });
+    return WORKER + path + (parts.length ? '?' + parts.join('&') : '');
+  }
+
+  function remoteLoad(reset) {
+    if (reset) { state.rpage = 0; state.exhausted = false; }
+    var path = state.q ? '/search' : '/browse';
+    var params = { page: state.rpage, q: state.q, cat: state.cat, type: state.fType,
+                   sort: state.sort === 'cheap' ? 'price' : '' };
+    return fetch(workerURL(path, params), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (d) {
+      var raw = d.products || [];
+      state.rpage++;
+      if (raw.length < PAGE) state.exhausted = true;
+      return raw.map(mapRemote).filter(function (it) { return priceMatch(it) && discMatch(it); });
+    });
+  }
+
+  /* لما الوركر ما يردش: بنعرض نسخة محفوظة جوه الموقع نفسه */
+  function useSavedSet() {
+    state.remote = false;
+    state.savedSet = true;
+    setMeta('نسخة محفوظة');
+    return loadJSON('data/featured.json').then(function (d) {
+      var q = (state.q || '').toLowerCase();
+      var items = (d.items || []).filter(function (it) {
+        if (state.cat && it.c !== state.cat) return false;
+        if (!priceMatch(it) || !discMatch(it)) return false;
+        if (q && String(it.t).toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      });
+      state._saved = items;
+      var grid = gridEl();
+      if (grid) grid.innerHTML = '';
+      state.shown = 0;
+      state.exhausted = items.length <= PAGE;
+      appendCards(items.slice(0, PAGE));
+      var sb = stateBox();
+      if (sb) sb.hidden = state.shown > 0;
+      if (!state.shown) showEmpty();
+      updateMore();
+    }).catch(function () { showEmpty(); });
+  }
+
+  function renderRemote(reset) {
+    if (state.savedSet) {
+      if (!reset) {
+        var next = state._saved.slice(state.shown, state.shown + PAGE);
+        appendCards(next);
+        state.exhausted = state.shown >= state._saved.length;
+        updateMore();
+        return Promise.resolve();
+      }
+      return useSavedSet();
+    }
+    if (state.loading) return Promise.resolve();
+    state.loading = true;
+    if (reset) {
+      state.shown = 0;
+      var g = gridEl();
+      if (g) g.innerHTML = '';
+    }
+    return remoteLoad(reset).then(function (list) {
+      state.loading = false;
+      appendCards(list);
+      var sb = stateBox();
+      if (sb) sb.hidden = state.shown > 0;
+      if (!state.shown) showEmpty();
+      updateMore();
+    }).catch(function () {
+      state.loading = false;
+      return useSavedSet();
+    });
+  }
+
   function render(reset) {
+    if (state.remote || state.savedSet) return renderRemote(reset);
     if (state.loading) return Promise.resolve();
     state.loading = true;
     if (reset) {
