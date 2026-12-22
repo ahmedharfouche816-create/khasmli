@@ -32,7 +32,7 @@ if (String(process.env.FORCE || '').toLowerCase() !== 'true' && alreadyFresh()) 
   process.exit(0);
 }
 
-const CAP_PER_FAMILY = 25;        // أقصى عدد من نفس نوع المنتج جوه القسم الواحد
+const CAP_PER_FAMILY = Number(process.env.CAP || 25);        // أقصى عدد من نفس نconst MAX_ITEMS = Number(process.env.MAXITEMS || 4000);احد
 const MAX_ITEMS = 4000;           // سقف أمان لإجمالي المنتجات المحفوظة
 const MIN_SAVING = 0.50;           // نتجاهل الفروق الأقل من 50 سنت
 const MAX_MS_PER_FEED = 10 * 60 * 1000;  // سقف زمني لكل خلاصة
@@ -581,19 +581,33 @@ function imageOk(info) {
   return true;
 }
 
+let IMG_CACHE = new Map();
+try {
+  const raw = JSON.parse(readFileSync('data/imgcache.json', 'utf8'));
+  IMG_CACHE = new Map(Object.entries(raw));
+  console.log('  كاش الصور: ' + IMG_CACHE.size + ' صورة');
+} catch (e) {}
+
 async function keepGoodImages(items) {
   const out = [];
   const CONC = 12;
-  let dropped = 0;
+  let dropped = 0, cached = 0, fresh = 0;
   for (let i = 0; i < items.length; i += CONC) {
     const slice = items.slice(i, i + CONC);
-    const infos = await Promise.all(slice.map(x => checkImage(x.i)));
-    slice.forEach((x, k) => {
-      if (imageOk(infos[k])) out.push(x);
-      else dropped++;
-    });
+    const verdicts = await Promise.all(slice.map(async (x) => {
+      const hit = IMG_CACHE.get(x.i);
+      if (hit !== undefined) { cached++; return hit === 1; }
+      const inf = await checkImage(x.i);
+      const ok = imageOk(inf);
+      IMG_CACHE.set(x.i, ok ? 1 : 0);
+      fresh++;
+      return ok;
+    }));
+    slice.forEach((x, k) => { if (verdicts[k]) out.push(x); else dropped++; });
   }
-  if (dropped) console.log(`  صور مرفوضة: ${dropped}`);
+  try { writeFileSync('data/imgcache.json', JSON.stringify(Object.fromEntries(IMG_CACHE))); } catch (e) {}
+  if (dropped) console.log('  صور مرفوضة: ' + dropped);
+  console.log('  فحص صور: ' + fresh + ' جديد، ' + cached + ' من الكاش');
   return out;
 }
 
