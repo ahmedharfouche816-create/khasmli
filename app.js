@@ -962,17 +962,35 @@
 
   function hasArabic(s) { return /[\u0600-\u06ff]/.test(String(s || '')); }
 
+  /* الكاش في الذاكرة + sessionStorage، وبمفتاح مُجزّأ: نص الزائر نفسه ما بيتخزنش */
+  function trHash(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h.toString(36);
+  }
   function trCacheGet(k) {
     if (TR_MEM[k]) return TR_MEM[k];
     try {
-      var v = localStorage.getItem('khtr:' + k);
+      var v = sessionStorage.getItem('khtr:' + trHash(k));
       if (v) { TR_MEM[k] = v; return v; }
     } catch (e) {}
     return '';
   }
   function trCacheSet(k, v) {
     TR_MEM[k] = v;
-    try { localStorage.setItem('khtr:' + k, v); } catch (e) {}
+    try { sessionStorage.setItem('khtr:' + trHash(k), v); } catch (e) {}
+  }
+  /* اتصال بجوجل بيتفتح أول ما فيه بحث عربي فعلي، مش مع كل تحميل صفحة */
+  function trWarm() {
+    if (state._trWarm) return;
+    state._trWarm = true;
+    try {
+      var l = document.createElement('link');
+      l.rel = 'preconnect';
+      l.href = 'https://translate.googleapis.com';
+      l.crossOrigin = 'anonymous';
+      document.head.appendChild(l);
+    } catch (e) {}
   }
 
   /* بترجع ترجمة إنجليزي أو '' — ثانيتين بالكتير، وبتبطل بهدوء لو الخدمة رفضت */
@@ -982,6 +1000,7 @@
     var hit = trCacheGet(key);
     if (hit) return Promise.resolve(hit);
     if (TR_DEAD || typeof AbortController !== 'function') return Promise.resolve('');
+    trWarm();
     var ctl = new AbortController();
     var timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 2800);
     return fetch(TR_URL + encodeURIComponent(q), { signal: ctl.signal }).then(function (r) {
