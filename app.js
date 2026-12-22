@@ -1149,7 +1149,7 @@
     return '<section class="rail-sec" data-rail="' + esc(r.id) + '">' +
       '<div class="rail-head"><h2>' + esc(r.title) + '</h2>' +
       '<a class="rail-all" href="' + esc(r.all) + '">شوف الكل</a></div>' +
-      '<div class="rail"><div class="rail-track" data-body="' + esc(r.id) + '">' + sk + '</div></div>' +
+      '<div class="rail" data-body="' + esc(r.id) + '">' + sk + '</div>' +
       '</section>';
   }
 
@@ -1166,8 +1166,8 @@
     body.innerHTML = html;
     /* الرتل RTL: أول كارت لازم يبقى ملزوق في أول المحتوى. في كروم RTL
        سكرول ليفت بيتراوح من -(scrollWidth-clientWidth) لـ 0، والصفر هو البداية */
-    var sc = body.parentNode;
-    if (sc && sc.classList && sc.classList.contains('rail')) sc.scrollLeft = 0;
+    body.scrollLeft = 0;
+    if (body.scrollWidth > body.clientWidth + 4) body.scrollLeft = 0;
   }
 
   /* لو الوركر وقع: نفس فكرة النسخة المحفوظة، بس لكل قسم لوحده */
