@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>اللي فتحته — عروضك اليومية</title>
+<meta name="description" content="آخر المنتجات اللي فتحتها على جهازك في عروضك اليومية.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://ahmedharfouche816-create.github.io/khasmli/">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="plex-ar-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="seen">
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html">
+      <svg class="mark" viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/><path d="M12 20.5l5 5 11-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>عروضك اليومية</span>
+    </a>
+
+    <form class="search" id="search-form" role="search" autocomplete="off">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.2-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="ابحث عن منتج… كوب، تيشيرت، شنطة" aria-label="ابحث عن منتج">
+      <button type="submit" class="go">بحث</button>
+    </form>
+
+    <button class="icon-btn" id="theme-btn" type="button" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">
+      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+</header>
+
+<main class="wrap" id="main">
+  <div class="rails" id="rails" hidden></div>
+
+  <div class="bar-row">
+    <h2 id="title">كل المنتجات</h2>
+    <div class="bar-tools">
+      <span class="muted" id="meta"></span>
+    </div>
+  </div>
+
+  <div class="filters" id="filters" role="group" aria-label="فلترة المنتجات">
+    <label class="filter"><span>النوع</span>
+      <select id="f-type" aria-label="نوع المنتج"></select>
+    </label>
+    <label class="filter"><span>السعر</span>
+      <select id="f-price" aria-label="نطاق السعر">
+        <option value="">أي سعر</option>
+        <option value="0-5">أقل من $5</option>
+        <option value="5-10">$5 – $10</option>
+        <option value="10-20">$10 – $20</option>
+        <option value="20+">أكثر من $20</option>
+      </select>
+    </label>
+    <label class="filter"><span>الخصم</span>
+      <select id="f-disc" aria-label="نسبة الخصم">
+        <option value="">أي خصم</option>
+        <option value="50">50% وأكثر</option>
+        <option value="60">60% وأكثر</option>
+        <option value="70">70% وأكثر</option>
+        <option value="80">80% وأكثر</option>
+      </select>
+    </label>
+    <label class="filter"><span>ترتيب</span>
+      <select id="sort" aria-label="ترتيب المنتجات">
+        <option value="saving">أكبر خصم</option>
+        <option value="cheap">الأرخص</option>
+        <option value="expensive">الأغلى</option>
+        <option value="save">أكبر انخفاض</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="grid" id="grid" aria-live="polite"></div>
+
+  <div class="state" id="state" hidden>
+    <b id="state-title">مفيش منتجات متاحة دلوقتي</b>
+    <p id="state-text">الخلاصة رجعت فاضية المرة دي. أول ما ترجع منتجات هتظهر هنا.</p>
+  </div>
+
+  <div class="more-wrap"><button class="more" id="more" type="button" hidden>عرض المزيد</button></div>
+
+  <p class="note">الأسعار بالدولار الأمريكي زي ما هي في علي إكسبريس. السعر النهائي والدفع بالجنيه المصري على علي إكسبريس وقت الشراء.</p>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-row">
+    <span>عروضك اليومية © 2026</span>
+    <span class="foot-links">
+      <a href="disclosure.html">الإفصاح</a>
+      <a href="articles.html">مقالات</a>
+      <a href="index.html#about">عن الموقع</a>
+    </span>
+  </div>
+  <div class="wrap foot-note" id="about">
+    إحنا بناخد عمولة على المشتريات اللي بتيجي من لينكات الموقع، والسعر اللي بتدفعه على علي إكسبريس مش بيتغير بسببها.
+  </div>
+</footer>
+
+<nav class="tabbar" aria-label="تنقل الموقع">
+  <a class="tab" href="index.html" data-tab="home">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>الرئيسية</span>
+  </a>
+  <a class="tab" href="search.html" data-tab="search">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span>البحث</span>
+  </a>
+  <a class="tab" href="saved.html" data-tab="saved">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>المحفوظات</span>
+    <span class="tab-count" id="tab-saved-count" hidden></span>
+  </a>
+  <a class="tab" href="seen.html" data-tab="seen">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 8v5l3 2M3.6 12a8.4 8.4 0 1 0 2.6-6.1M3 4.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>اللي فتحته</span>
+  </a>
+</nav>
+
+<script src="app.js" defer></script>
+</body>
+</html>
