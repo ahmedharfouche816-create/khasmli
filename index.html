@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>عروضك اليومية — منتجات علي إكسبريس بأسعارها الحقيقية</title>
-<meta name="description" content="منتجات مختارة من علي إكسبريس بصورها وأسعارها الحقيقية، بالسعر القديم والجديد، والشراء بيتم على علي إكسبريس.">
+<meta name="description" content="عروض ومنتجات من علي إكسبريس بأسعارها الحقيقية: أزياء، منزل وحديقة، رياضة، إلكترونيات وجمال. السعر القديم والجديد والخصم ظاهر على كل منتج، والشراء والدفع على علي إكسبريس.">
 <link rel="canonical" href="https://ahmedharfouche816-create.github.io/khasmli/">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)">
@@ -28,27 +28,17 @@
       <button type="submit" class="go">بحث</button>
     </form>
 
-    <a class="icon-btn" id="seen-btn" href="index.html?seen=1" aria-label="اللي فتحته" title="اللي فتحته">
-      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 8v5l3 2M3.6 12a8.4 8.4 0 1 0 2.6-6.1M3 4.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </a>
-
-    <a class="icon-btn" id="saved-btn" href="index.html?saved=1" aria-label="المحفوظات" title="المحفوظات">
-      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-      <span class="count" id="saved-count" hidden></span>
-    </a>
-
     <button class="icon-btn" id="theme-btn" type="button" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">
       <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
     </button>
   </div>
 
-  <nav class="cats" id="cats" aria-label="أقسام المتجر"><div class="wrap cats-row" id="cats-row"></div></nav>
 </header>
 
 <main class="wrap" id="main">
   <section class="hero" id="hero">
-    <h1>منتجات علي إكسبريس بأسعارها الحقيقية</h1>
-    <p>بنعرض المنتج بسعره وصورته من علي إكسبريس نفسها، مع السعر القديم لو موجود. الشراء والدفع بيتم على علي إكسبريس.</p>
+    <h1>كل اللي ناقصك، بخصمه الحقيقي</h1>
+    <p>منتجات مختارة من علي إكسبريس بصورها وأسعارها الحقيقية: السعر القديم والجديد جانب بعض، والخصم ظاهر على كل كارت. الشراء والدفع بيتم على علي إكسبريس.</p>
   </section>
 
   <div class="rails" id="rails" hidden></div>
@@ -117,6 +107,26 @@
     إحنا بناخد عمولة على المشتريات اللي بتيجي من لينكات الموقع، والسعر اللي بتدفعه على علي إكسبريس مش بيتغير بسببها.
   </div>
 </footer>
+
+<nav class="tabbar" aria-label="تنقل الموقع">
+  <a class="tab" href="index.html" data-tab="home">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>الرئيسية</span>
+  </a>
+  <a class="tab" href="search.html" data-tab="search">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-4.3-4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span>البحث</span>
+  </a>
+  <a class="tab" href="saved.html" data-tab="saved">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <span>المحفوظات</span>
+    <span class="tab-count" id="tab-saved-count" hidden></span>
+  </a>
+  <a class="tab" href="seen.html" data-tab="seen">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 8v5l3 2M3.6 12a8.4 8.4 0 1 0 2.6-6.1M3 4.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>اللي فتحته</span>
+  </a>
+</nav>
 
 <script src="app.js" defer></script>
 </body>
