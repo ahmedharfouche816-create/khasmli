@@ -309,27 +309,63 @@ async function getFeatured(env, ctx) {
 
 async function catalogQuery(env, url) {
   const t0 = Date.now();
-  const terms = (url.searchParams.getAll('q').join(' ') || '').trim().toLowerCase();
+  const terms = url.searchParams.getAll('q').map((x) => String(x || '').trim().toLowerCase()).filter(Boolean).slice(0, 8);
+  const andIn = url.searchParams.getAll('and').map((x) => String(x || '').trim().toLowerCase()).filter(Boolean).slice(0, 4);
+  const phraseIn = String(url.searchParams.get('phrase') || '').trim().toLowerCase();
   const type = url.searchParams.get('type');
   const cat = url.searchParams.get('cat');
   const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10) || 0);
   const sort = url.searchParams.get('sort') === 'price' ? 'price ASC' : 'disc DESC';
-  const where = [];
-  const params = [];
-  if (terms) {
-    /* كل q معناها مرادف: بنجمعهم بـ OR، لأن العربي في الواجهة والإنجليزي في العناوين */
-    const alts = url.searchParams.getAll('q').map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean).slice(0, 8);
-    if (alts.length) {
-      where.push('(' + alts.map(function () { return 'tnorm LIKE ?'; }).join(' OR ') + ')');
-      alts.forEach(function (a) { params.push('%' + a + '%'); });
-    }
+
+  const like = (t) => '%' + String(t).replace(/[%_]/g, '').replace(/\s+/g, ' ') + '%';
+
+  /* مفيش كلمات: تصفح عادي */
+  if (!terms.length) {
+    const w = [];
+    const p = [];
+    if (type) { w.push('type = ?'); p.push(type); }
+    if (cat) { w.push('cat = ?'); p.push(cat); }
+    const sql = 'SELECT * FROM products ' + (w.length ? 'WHERE ' + w.join(' AND ') + ' ' : '') +
+      'ORDER BY ' + sort + ' LIMIT ' + PAGE_SIZE + ' OFFSET ' + (page * PAGE_SIZE);
+    const rs = await env.DB.prepare(sql).bind(...p).all();
+    return { took_ms: Date.now() - t0, page, count: (rs.results || []).length, tier: 0, products: (rs.results || []).map(rowOut) };
   }
-  if (type) { where.push('type = ?'); params.push(type); }
-  if (cat) { where.push('cat = ?'); params.push(cat); }
-  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const sql = 'SELECT * FROM products ' + w + ' ORDER BY ' + sort + ' LIMIT ' + PAGE_SIZE + ' OFFSET ' + (page * PAGE_SIZE);
-  const rs = await env.DB.prepare(sql).bind(...params).all();
-  return { took_ms: Date.now() - t0, page, count: (rs.results || []).length, products: (rs.results || []).map(rowOut) };
+
+  /* الترتيب بالطبقات: العبارة الكاملة، وبعدها كل الكلمات، وبعدها أي كلمة.
+     وجوه كل طبقة: الكلمة اللي في أول العنوان تسبق اللي في آخره، والخصم يفصل */
+  const phrase = phraseIn || (terms.length > 1 ? terms.join(' ') : terms[0]);
+  const andTerms = andIn.length ? andIn : terms.slice(0, 4);
+  const innerParams = [];
+  innerParams.push(like(phrase));
+  andTerms.forEach((t) => innerParams.push(like(t)));
+  /* موضع المطابقة: بنقيسه على آخر كلمة في العبارة (الاسم الأساسي في الإنجليزي:
+     hair clip -> clip، men's watch -> watch) عشان المعدّل زي "men's" ما يسبقش الاسم */
+  const posTerm = andTerms.length ? andTerms[andTerms.length - 1] : phrase;
+  innerParams.push(posTerm); innerParams.push(posTerm);
+
+  const where = [];
+  if (cat) { where.push('cat = ?'); innerParams.push(cat); }
+  if (type) { where.push('type = ?'); innerParams.push(type); }
+  const anyClause = terms.map(() => 'tnorm LIKE ?').join(' OR ');
+  terms.forEach((t) => innerParams.push(like(t)));
+
+  const mExpr = andTerms.map(() => 'CASE WHEN tnorm LIKE ? THEN 1 ELSE 0 END').join(' + ');
+  const posExpr = 'CASE WHEN instr(tnorm, ?) > 0 THEN instr(tnorm, ?) ELSE 9999 END';
+
+  const sql = 'SELECT *, (CASE WHEN ph = 1 THEN 3 WHEN m = ? THEN 2 ELSE 1 END) AS tier FROM (' +
+    'SELECT id,title,type,cat,price,old,disc,img,url,' +
+    ' (CASE WHEN tnorm LIKE ? THEN 1 ELSE 0 END) AS ph,' +
+    ' (' + mExpr + ') AS m,' +
+    ' ' + posExpr + ' AS pos' +
+    ' FROM products WHERE ' + (where.length ? where.join(' AND ') + ' AND ' : '') + '(' + anyClause + ')' +
+    ') ORDER BY tier DESC, CAST(pos / 25 AS INTEGER) ASC, ' + sort +
+    ' LIMIT ' + PAGE_SIZE + ' OFFSET ' + (page * PAGE_SIZE);
+
+  const bindParams = [andTerms.length].concat(innerParams);
+  const rs = await env.DB.prepare(sql).bind(...bindParams).all();
+  const rows = rs.results || [];
+  const tier = rows.reduce((mx, r) => Math.max(mx, r.tier || 0), 0);
+  return { took_ms: Date.now() - t0, page, count: rows.length, tier, products: rows.map(rowOut) };
 }
 
 export default {
