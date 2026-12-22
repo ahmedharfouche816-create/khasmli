@@ -953,6 +953,90 @@
 
   /* بنحوّل الاستعلام العربي لمصطلحات إنجليزي، لأن عناوين المنتجات إنجليزي.
      بنجرّب العبارة (٣ أو ٢ كلمة) كوحدة واحدة الأول، وبعدين كل كلمة لوحدها بأشكالها */
+  /* ---------- الترجمة: بنحوّل العربي لإنجليزي حقيقي قبل ما نروح للوركر ----------
+     الخدمة دي مش موثّقة، فبنتعامل معاها بحذر: مهلة قصيرة، كاش، ولو رجعت 429
+     بنبطل نطلبها خالص في الصفحة دي ونكمّل بالقاموس */
+  var TR_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t&q=';
+  var TR_MEM = {};
+  var TR_DEAD = false;
+
+  function hasArabic(s) { return /[\u0600-\u06ff]/.test(String(s || '')); }
+
+  function trCacheGet(k) {
+    if (TR_MEM[k]) return TR_MEM[k];
+    try {
+      var v = localStorage.getItem('khtr:' + k);
+      if (v) { TR_MEM[k] = v; return v; }
+    } catch (e) {}
+    return '';
+  }
+  function trCacheSet(k, v) {
+    TR_MEM[k] = v;
+    try { localStorage.setItem('khtr:' + k, v); } catch (e) {}
+  }
+
+  /* بترجع ترجمة إنجليزي أو '' — ثانيتين بالكتير، وبتبطل بهدوء لو الخدمة رفضت */
+  function translateQuery(q) {
+    var key = normText(q);
+    if (!key || !hasArabic(q)) return Promise.resolve('');
+    var hit = trCacheGet(key);
+    if (hit) return Promise.resolve(hit);
+    if (TR_DEAD || typeof AbortController !== 'function') return Promise.resolve('');
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 2000);
+    return fetch(TR_URL + encodeURIComponent(q), { signal: ctl.signal }).then(function (r) {
+      clearTimeout(timer);
+      if (r.status === 429) TR_DEAD = true;
+      if (!r.ok) return null;
+      return r.json();
+    }).then(function (d) {
+      var out = '';
+      if (d && d[0] && d[0].length) {
+        out = d[0].map(function (seg) { return seg && seg[0] ? String(seg[0]) : ''; }).join(' ');
+      }
+      out = out.replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (out) trCacheSet(key, out);
+      return out;
+    }).catch(function () { clearTimeout(timer); return ''; });
+  }
+
+  /* المصطلحات اللي بتروح للوركر: الترجمة الأول، وبعدين كلماتها، وبعدين القاموس */
+  function searchTerms(q) {
+    return translateQuery(q).then(function (tr) {
+      var out = [];
+      var push = function (t) {
+        t = String(t || '').trim().toLowerCase();
+        if (t && out.indexOf(t) === -1) out.push(t);
+      };
+      var words = tr ? tr.split(' ').filter(Boolean) : [];
+      if (tr) {
+        push(tr);
+        if (words.length >= 2 && words.length <= 4) words.forEach(push);
+      }
+      remoteTerms(q).forEach(function (t) {
+        if (tr && hasArabic(t)) return;   /* العربي ملوش لازمة لما عندنا ترجمة */
+        push(t);
+      });
+      return { terms: out.slice(0, 8), tr: tr };
+    });
+  }
+
+  /* بنقول للزائر إحنا بحثنا بالكلمة دي (نص بس، مش HTML) */
+  function showTranslated(tr) {
+    var form = document.getElementById('search-form');
+    if (!form || !form.parentNode) return;
+    var el = document.getElementById('tr-note');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'tr-note';
+      el.style.cssText = 'font-size:12px;line-height:1.5;color:#6b7280;margin:4px 0 0;padding:0 2px';
+      form.parentNode.insertBefore(el, form.nextSibling);
+    }
+    if (!tr || !state.q) { el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false;
+    el.textContent = 'بنبحث بالكلمة دي: ' + tr.slice(0, 80);
+  }
+
   function remoteTerms(q) {
     var toks = normText(q).split(' ').filter(Boolean).slice(0, 4);
     var out = [];
@@ -988,17 +1072,24 @@
     if (state.cat) qs.push('cat=' + encodeURIComponent(state.cat));
     if (state.fType) qs.push('type=' + encodeURIComponent(state.fType));
     if (state.sort === 'cheap') qs.push('sort=price');
-    if (state.q && !state.fb) {
-      remoteTerms(state.q).forEach(function (t) { qs.push('q=' + encodeURIComponent(t)); });
-    }
-    return fetch(WORKER + path + '?' + qs.join('&'), { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (d) {
-      var raw = d.products || [];
-      state.rpage++;
-      if (raw.length < PAGE) state.exhausted = true;
-      return raw.map(mapRemote).filter(function (it) { return priceMatch(it) && discMatch(it); });
+    var isSearch = !!(state.q && !state.fb);
+    var termsReady = isSearch ? searchTerms(state.q) : Promise.resolve({ terms: [], tr: '' });
+    return termsReady.then(function (res) {
+      if (isSearch) {
+        res.terms.forEach(function (t) { qs.push('q=' + encodeURIComponent(t)); });
+        showTranslated(res.tr);
+      } else {
+        showTranslated('');
+      }
+      return fetch(WORKER + path + '?' + qs.join('&'), { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (d) {
+        var raw = d.products || [];
+        state.rpage++;
+        if (raw.length < PAGE) state.exhausted = true;
+        return raw.map(mapRemote).filter(function (it) { return priceMatch(it) && discMatch(it); });
+      });
     });
   }
 
