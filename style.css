@@ -242,7 +242,7 @@ body.rails-mode #state{display:none}
   display:grid;place-items:center;padding:0 4px;line-height:1;
 }
 .toast{
-  position:fixed;inset-inline:0;bottom:18px;margin:0 auto;width:max-content;max-width:80vw;
+  position:fixed;inset-inline:0;bottom:calc(var(--bar-h) + 14px);margin:0 auto;width:max-content;max-width:80vw;
   background:var(--text);color:var(--bg);border-radius:999px;padding:9px 16px;font-size:13.5px;
   opacity:0;transform:translateY(8px);transition:opacity .18s ease, transform .18s ease;
   pointer-events:none;z-index:60;
@@ -266,3 +266,36 @@ body.rails-mode #state{display:none}
 .pdp-off{background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 9px;font-size:13px;font-weight:700}
 .pdp-cta{display:inline-block;padding:13px 26px;font-size:15px}
 .pdp-note{color:var(--muted);font-size:13px;margin:16px 0 0;max-width:52ch}
+
+/* ===== الشريط السفلي: كل ألوانه في متغيرات، تغيير واحد بيقلبه ===== */
+:root{
+  --bar-bg: color-mix(in srgb, var(--surface) 94%, transparent);
+  --bar-line: var(--line);
+  --bar-ink: var(--muted);
+  --bar-ink-on: var(--accent);
+  --bar-h: 58px;
+}
+body{padding-bottom:calc(var(--bar-h) + env(safe-area-inset-bottom))}
+.tabbar{
+  position:fixed;inset-inline:0;bottom:0;z-index:45;display:flex;
+  background:var(--bar-bg);border-top:1px solid var(--bar-line);
+  backdrop-filter:saturate(1.2) blur(10px);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbar .tab{
+  flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-height:var(--bar-h);padding:6px 2px 8px;font-size:11.5px;color:var(--bar-ink);
+  text-decoration:none;position:relative;
+}
+.tabbar .tab[aria-current="page"]{color:var(--bar-ink-on);font-weight:500}
+.tab-count{
+  position:absolute;top:4px;inset-inline-start:calc(50% + 10px);
+  min-width:16px;height:16px;border-radius:999px;background:var(--accent);color:var(--accent-ink);
+  font-size:10.5px;font-weight:700;display:grid;place-items:center;padding:0 4px;line-height:1;
+}
+@media(min-width:900px){
+  :root{--bar-h:52px}
+  .tabbar{justify-content:center;gap:6px}
+  .tabbar .tab{flex:0 1 auto;flex-direction:row;gap:8px;min-height:var(--bar-h);padding:0 18px;font-size:12.5px}
+  .tab-count{position:static;margin-inline-start:4px}
+}
