@@ -28,6 +28,7 @@
     lastTypes: [],
     remote: true,
     rpage: 0,
+    byId: {},
     savedSet: false
   };
 
@@ -847,11 +848,19 @@
     var badge = d >= 5 ? '<span class="badge">-' + d + '%</span>' : '';
     var old = p.o && p.o > p.p ? '<span class="old">' + money(p.o) + '</span>' : '';
     return '' +
-      '<article class="card" data-y="' + esc(String(p.y || 0)) + '">' +
+      '<article class="card" data-y="' + esc(String(p.y || 0)) + '"' + (p._id ? ' data-id="' + esc(String(p._id)) + '"' : '') + '>' +
         '<a class="card-media" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener" tabindex="-1" aria-hidden="true">' +
           '<img loading="' + ((EAGER || eager) ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
           badge +
         '</a>' +
+        (p._id ? '<div class="card-tools">' +
+          '<button class="tool save" type="button" data-save="' + esc(String(p._id)) + '" aria-pressed="' + (isSaved(p._id) ? 'true' : 'false') + '" aria-label="حفظ المنتج" title="حفظ">' +
+            '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+          '</button>' +
+          '<button class="tool copy" type="button" data-copy="' + esc(String(p._id)) + '" aria-label="نسخ لينك المنتج" title="نسخ اللينك">' +
+            '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+          '</button>' +
+        '</div>' : '') +
         '<div class="card-body">' +
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
@@ -938,8 +947,10 @@
 
   function mapRemote(r) {
     var tm = typeIndexMap();
-    return { t: r.t, p: r.p, o: r.o, i: r.i, u: r.u, c: r.c, _id: r.id,
-             y: (tm[r.ty] !== undefined ? tm[r.ty] : 0) };
+    var it = { t: r.t, p: r.p, o: r.o, i: r.i, u: r.u, c: r.c, _id: r.id,
+               y: (tm[r.ty] !== undefined ? tm[r.ty] : 0) };
+    if (it._id) state.byId[String(it._id)] = it;
+    return it;
   }
 
   function workerURL(path, params) {
@@ -1153,6 +1164,10 @@
     var html = '';
     for (var i = 0; i < items.length; i++) html += cardHTML(items[i], eager && i < 3);
     body.innerHTML = html;
+    /* الرتل RTL: أول كارت لازم يبقى ملزوق في أول المحتوى. في كروم RTL
+       سكرول ليفت بيتراوح من -(scrollWidth-clientWidth) لـ 0، والصفر هو البداية */
+    body.scrollLeft = 0;
+    if (body.scrollWidth > body.clientWidth + 4) body.scrollLeft = 0;
   }
 
   /* لو الوركر وقع: نفس فكرة النسخة المحفوظة، بس لكل قسم لوحده */
@@ -1165,6 +1180,200 @@
       if (r.keep) items = items.filter(r.keep);
       return items.slice(0, RAIL_N);
     }).catch(function () { return []; });
+  }
+
+  /* ---------- المحفوظات ونسخ اللينك ---------- */
+  var SAVED_KEY = 'kh:saved';
+  var SNAP_KEY = 'kh:saved:snap';
+
+  function savedIds() {
+    try {
+      var v = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+      return Array.isArray(v) ? v.map(String) : [];
+    } catch (e) { return []; }
+  }
+  function isSaved(id) { return savedIds().indexOf(String(id)) !== -1; }
+  function readSnaps() {
+    try { var v = JSON.parse(localStorage.getItem(SNAP_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+  }
+  function writeSnaps(m) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(m)); } catch (e) {} }
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'toast';
+      t.className = 'toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('show'); }, 1600);
+  }
+
+  function syncSaveButtons(id) {
+    var on = isSaved(id);
+    var list = document.querySelectorAll('[data-save="' + String(id).replace(/"/g, '') + '"]');
+    for (var i = 0; i < list.length; i++) list[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  function toggleSave(id) {
+    id = String(id);
+    var ids = savedIds();
+    var at = ids.indexOf(id);
+    var snaps = readSnaps();
+    if (at === -1) {
+      ids.push(id);
+      var it = state.byId[id];
+      if (it) snaps[id] = { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, c: it.c, y: it.y, _id: id };
+      writeSnaps(snaps);
+      toast('اتحفظ في المحفوظات');
+    } else {
+      ids.splice(at, 1);
+      delete snaps[id];
+      writeSnaps(snaps);
+      toast('اتشال من المحفوظات');
+    }
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(ids)); } catch (e) {}
+    syncSaveButtons(id);
+    updateSavedCount();
+    if (document.body.classList.contains('saved-mode')) renderSaved();
+  }
+
+  function productURL(id) {
+    var base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+    return base + 'product.html?id=' + encodeURIComponent(id);
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    toast(ok ? 'اتنسخ اللينك' : 'مقدرناش ننسخ، جرّب تاني');
+  }
+
+  function copyLink(id) {
+    var url = productURL(id);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { toast('اتنسخ اللينك'); }, function () { fallbackCopy(url); });
+    } else {
+      fallbackCopy(url);
+    }
+  }
+
+  function updateSavedCount() {
+    var el = document.getElementById('saved-count');
+    if (!el) return;
+    var n = savedIds().length;
+    el.textContent = n ? String(n) : '';
+    el.hidden = !n;
+  }
+
+  /* ---------- اللي فتحته: آخر 20 منتج على الجهاز بس ---------- */
+  var SEEN_KEY = 'kh:seen';
+
+  function readSeen() {
+    try { var v = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+
+  function recordSeen(id) {
+    var it = state.byId[String(id)];
+    if (!it) return;
+    var list = readSeen().filter(function (x) { return String(x && x._id) !== String(id); });
+    list.unshift({ _id: String(id), t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, c: it.c, y: it.y, ts: Date.now() });
+    list = list.slice(0, 20);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function renderSeen() {
+    document.body.classList.add('saved-mode');
+    var grid = gridEl();
+    if (!grid) return Promise.resolve();
+    var list = readSeen();
+    grid.innerHTML = '';
+    state.shown = 0;
+    setTitle('اللي فتحته');
+    document.title = 'اللي فتحته — عروضك اليومية';
+    var sb = stateBox();
+    if (!list.length) {
+      if (sb) { sb.hidden = false; setState('لسه مفتحتش حاجة', 'أول ما تفتح منتج هتلاقيه هنا. بنسيب آخر 20 منتج بس.'); }
+    } else {
+      if (sb) sb.hidden = true;
+      appendCards(list);
+    }
+    var tools = document.querySelector('.bar-tools');
+    if (tools && !document.getElementById('clear-seen')) {
+      var b = document.createElement('button');
+      b.id = 'clear-seen';
+      b.type = 'button';
+      b.className = 'clear-list';
+      b.textContent = 'امسح القائمة';
+      b.addEventListener('click', function () {
+        try { localStorage.removeItem(SEEN_KEY); } catch (e) {}
+        toast('اتمسحت القائمة');
+        renderSeen();
+      });
+      tools.appendChild(b);
+    }
+    return Promise.resolve();
+  }
+
+  /* صفحة المحفوظات: بترسم من اللقطة المحفوظة فورًا، وبعدين بتحدّث الأسعار من الوركر */
+  function renderSaved() {
+    document.body.classList.add('saved-mode');
+    var grid = gridEl();
+    if (!grid) return Promise.resolve();
+    var ids = savedIds();
+    var snaps = readSnaps();
+    var cached = ids.map(function (id) { return snaps[id]; }).filter(Boolean);
+    grid.innerHTML = '';
+    state.shown = 0;
+    if (cached.length) appendCards(cached);
+    setTitle('المحفوظات');
+    document.title = 'المحفوظات — عروضك اليومية';
+    var sb = stateBox();
+    if (sb) {
+      if (!ids.length) {
+        sb.hidden = false;
+        setState('مفيش حاجات محفوظة', 'دوس على القلب على أي منتج وهتلاقيه هنا.');
+      } else {
+        sb.hidden = true;
+      }
+    }
+    updateSavedCount();
+    if (!ids.length) return Promise.resolve();
+
+    var queue = ids.slice(0, 60);
+    function one() {
+      if (!queue.length) return Promise.resolve();
+      var id = queue.shift();
+      return fetch(WORKER + '/product?id=' + encodeURIComponent(id), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (d) { if (d && d.id) mapRemote(d); })
+        .catch(function () {})
+        .then(one);
+    }
+    var lanes = [];
+    for (var i = 0; i < 4; i++) lanes.push(one());
+    return Promise.all(lanes).then(function () {
+      var fresh = savedIds().map(function (id) { return state.byId[String(id)]; }).filter(Boolean);
+      if (!fresh.length) return;
+      grid.innerHTML = '';
+      state.shown = 0;
+      appendCards(fresh);
+      var box = stateBox();
+      if (box) box.hidden = true;
+    });
   }
 
   function renderRails() {
@@ -1572,6 +1781,22 @@
   }
 
   /* ---------- boot ---------- */
+  /* حفظ/نسخ من أي كارت، بتفويض واحد على الصفحة كلها */
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a.cta, a.card-media') : null;
+    if (a) {
+      var card = a.closest('.card[data-id]');
+      if (card) recordSeen(card.getAttribute('data-id'));
+      return;
+    }
+    var t = e.target && e.target.closest ? e.target.closest('[data-save],[data-copy]') : null;
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (t.hasAttribute('data-save')) toggleSave(t.getAttribute('data-save'));
+    else copyLink(t.getAttribute('data-copy'));
+  });
+
   function boot() {
     var legacy = document.body.getAttribute('data-category');
     if (legacy) {
@@ -1635,6 +1860,9 @@
         (idx.types || []).forEach(function (t) { if (String(t.y) === String(state.fType)) ok = true; });
         if (!ok) state.fType = '';
       }
+      updateSavedCount();
+      if (p.get('seen')) return renderSeen();
+      if (p.get('saved')) return renderSaved();
       if (!state.cat && !state.q && !state.fType && !state.fPrice && !state.fDisc && state.view !== 'grid') {
         return renderRails();
       }
