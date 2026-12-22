@@ -7,6 +7,7 @@
   var EAGER = /(?:^|[?&])eager=1/.test(location.search);
   var state = {
     index: null,
+    page: (document.body && document.body.getAttribute('data-view')) || '',
     cat: '',
     q: '',
     view: '',
@@ -1133,7 +1134,7 @@
      وأول قسم بيرسم فورًا من الطقم الجاهز top.json قبل أي نداء. */
   var RAILS = [
     { id: 'deals', title: 'عروض اليوم', all: 'index.html?view=grid', sec: 'kind=deals' },
-    { id: 'under5', title: 'أقل من 5 دولار', all: 'index.html?view=grid&price=0-5', sec: 'kind=under5', keep: function (it) { return Number(it.p) < 5; } },
+    { id: 'deep', title: 'خصم 70% وأكثر', all: 'index.html?view=grid&disc=70', path: '/browse?sort=disc', keep: function (it) { return Math.round(discountPercent(it)) >= 70; }, more: true },
     { id: 'save', title: 'أكبر انخفاض في السعر', all: 'index.html?view=grid&sort=save', sec: 'kind=save' },
     { id: 'apparel', title: 'الأزياء', all: 'index.html?cat=apparel', sec: 'kind=cat&cat=apparel', cat: 'apparel' },
     { id: 'home', title: 'المنزل والحديقة', all: 'index.html?cat=home', sec: 'kind=cat&cat=home', cat: 'home' },
@@ -1272,11 +1273,20 @@
   }
 
   function updateSavedCount() {
-    var el = document.getElementById('saved-count');
-    if (!el) return;
     var n = savedIds().length;
-    el.textContent = n ? String(n) : '';
-    el.hidden = !n;
+    var el = document.getElementById('tab-saved-count');
+    if (el) { el.textContent = n ? String(n) : ''; el.hidden = !n; }
+  }
+
+  /* الشريط السفلي: بنعلّم التاب اللي إحنا فيه */
+  function markTab() {
+    var key = state.page === 'saved' ? 'saved' : state.page === 'seen' ? 'seen' : (state.page === 'search' || state.q) ? 'search' : 'home';
+    var tabs = document.querySelectorAll('.tabbar .tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-tab') === key;
+      if (on) tabs[i].setAttribute('aria-current', 'page');
+      else tabs[i].removeAttribute('aria-current');
+    }
   }
 
   /* ---------- اللي فتحته: آخر 20 منتج على الجهاز بس ---------- */
@@ -1391,15 +1401,28 @@
       return items.length > 0;
     }).catch(function () { return false; });
 
+    function grab(url) {
+      return fetch(WORKER + url, { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (d) { return (d.products || []).map(mapRemote).filter(passesQualityGuards); });
+    }
+
     function one(r, i) {
-      return fetch(WORKER + '/section?' + r.sec, { cache: 'no-store' })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
-        .then(function (d) {
-          var list = (d.products || []).map(mapRemote).filter(passesQualityGuards);
+      var url = r.path ? (r.path + '&page=0') : ('/section?' + r.sec);
+      return grab(url)
+        .then(function (list) {
           if (r.keep) list = list.filter(r.keep);
+          /* قسم بفلتر ممكن ينقص، فبنجيب صفحة تانية قبل ما نستسلم */
+          if (r.more && list.length < RAIL_N && r.path) {
+            return grab(r.path + '&page=1').then(function (more) {
+              if (r.keep) more = more.filter(r.keep);
+              return list.concat(more);
+            });
+          }
+          return list;
+        })
+        .then(function (list) {
           list = list.slice(0, RAIL_N);
           if (!list.length) throw new Error('empty');
           fillRail(r, list, i === 0);
@@ -1861,8 +1884,14 @@
         if (!ok) state.fType = '';
       }
       updateSavedCount();
-      if (p.get('seen')) return renderSeen();
-      if (p.get('saved')) return renderSaved();
+      markTab();
+      if (state.page === 'seen' || p.get('seen')) return renderSeen();
+      if (state.page === 'saved' || p.get('saved')) return renderSaved();
+      if (state.page === 'search' && !state.q) {
+        var sb0 = stateBox();
+        if (sb0) { sb0.hidden = false; setState('دوّر على أي حاجة', 'اكتب اسم المنتج فوق، مثل watch أو شنطة أو mat.'); }
+        return Promise.resolve();
+      }
       if (!state.cat && !state.q && !state.fType && !state.fPrice && !state.fDisc && state.view !== 'grid') {
         return renderRails();
       }
