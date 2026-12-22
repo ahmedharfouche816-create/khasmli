@@ -983,7 +983,7 @@
     if (hit) return Promise.resolve(hit);
     if (TR_DEAD || typeof AbortController !== 'function') return Promise.resolve('');
     var ctl = new AbortController();
-    var timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 2000);
+    var timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 2800);
     return fetch(TR_URL + encodeURIComponent(q), { signal: ctl.signal }).then(function (r) {
       clearTimeout(timer);
       if (r.status === 429) TR_DEAD = true;
