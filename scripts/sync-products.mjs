@@ -442,9 +442,17 @@ async function main() {
   let raw = '';
   try { raw = readFileSync(new URL('./feeds.txt', import.meta.url), 'utf8'); } catch (e) { raw = ''; }
   if (!raw.trim()) raw = process.env.ADMITAD_FEED_URLS || '';
-  const feeds = raw.split('\n').map(s => s.trim()).filter(Boolean)
+  let feeds = raw.split(/[,\n]/).map(s => s.trim()).filter(Boolean)
     .map(line => { const parts = line.split('|'); return parts.length > 1 ? parts[parts.length - 1].trim() : parts[0].trim(); })
     .filter(u => /^https?:\/\//.test(u));
+  /* توسيع الخلاصات: نفس القالب لكل معرف في feed-ids.txt، زي سكربت القياس */
+  let feedIds = [];
+  try { feedIds = readFileSync(new URL('./feed-ids.txt', import.meta.url), 'utf8').split(/[\s,]+/).map(x => x.trim()).filter(x => /^\d+$/.test(x)); } catch (e) { feedIds = []; }
+  if (feedIds.length && feeds.length) {
+    const tpl = feeds[0];
+    feeds = feedIds.map(id => tpl.replace(/feed_id=\d+/, 'feed_id=' + id));
+    console.log('  خلاصات: ' + feeds.length + ' (من ملف feed-ids.txt)');
+  }
 
   if (!feeds.length) {
     console.error('ADMITAD_FEED_URLS فاضي — مفيش خلاصات');
