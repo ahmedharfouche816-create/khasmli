@@ -23,7 +23,7 @@ jobs:
         env:
           FORCE: 'true'
           MEASURE: '1'
-          MEASURE_CAPS: '25,100,300,500,800,1500,0'
+          MEASURE_CAPS: '2500,3500,5000'
           MEASURE_OUT: measure-report.json
           SKIPIMG: '1'
           ADMITAD_FEED_URLS: ${{ secrets.ADMITAD_FEED_URLS }}
