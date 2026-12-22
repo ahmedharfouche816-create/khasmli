@@ -195,7 +195,6 @@ button{font:inherit;cursor:pointer}
 .card.sk{pointer-events:none}
 .sk-media,.sk-line,.sk-price,.sk-cta{background:var(--surface-2);border-radius:6px}
 .sk-media{width:100%;aspect-ratio:1/1;border-bottom:1px solid var(--line)}
-.card.sk .card-media{background:var(--surface)}
 .sk-line{height:13px;margin:0 0 6px}
 .sk-price{display:block;height:20px;width:45%;border-radius:4px}
 .sk-cta{height:38px;border-radius:999px;margin-top:auto;background:var(--surface-2)}
