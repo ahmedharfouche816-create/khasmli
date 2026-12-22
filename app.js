@@ -9,6 +9,7 @@
     index: null,
     cat: '',
     q: '',
+    view: '',
     sort: 'saving',
     fType: '',
     fPrice: '',
@@ -1116,6 +1117,103 @@
     return scored.map(function (x) { return x.it; });
   }
 
+  /* ---------- الصفحة الرئيسية: أقسام أفقية ----------
+     كل قسم بياخد 12 منتج من /section على الوركر (مكاش هناك 6 ساعات)،
+     وأول قسم بيرسم فورًا من الطقم الجاهز top.json قبل أي نداء. */
+  var RAILS = [
+    { id: 'deals', title: 'عروض اليوم', all: 'index.html?view=grid', sec: 'kind=deals' },
+    { id: 'under5', title: 'أقل من 5 دولار', all: 'index.html?view=grid&price=0-5', sec: 'kind=under5', keep: function (it) { return Number(it.p) < 5; } },
+    { id: 'save', title: 'أكبر انخفاض في السعر', all: 'index.html?view=grid&sort=save', sec: 'kind=save' },
+    { id: 'apparel', title: 'الأزياء', all: 'index.html?cat=apparel', sec: 'kind=cat&cat=apparel', cat: 'apparel' },
+    { id: 'home', title: 'المنزل والحديقة', all: 'index.html?cat=home', sec: 'kind=cat&cat=home', cat: 'home' },
+    { id: 'sports', title: 'الرياضة', all: 'index.html?cat=sports', sec: 'kind=cat&cat=sports', cat: 'sports' },
+    { id: 'electronics', title: 'الإلكترونيات', all: 'index.html?cat=electronics', sec: 'kind=cat&cat=electronics', cat: 'electronics' },
+    { id: 'beauty', title: 'الجمال والعناية', all: 'index.html?cat=beauty', sec: 'kind=cat&cat=beauty', cat: 'beauty' }
+  ];
+  var RAIL_N = 12;
+
+  function railShell(r) {
+    var sk = '';
+    for (var i = 0; i < 4; i++) sk += skeletonHTML();
+    return '<section class="rail-sec" data-rail="' + esc(r.id) + '">' +
+      '<div class="rail-head"><h2>' + esc(r.title) + '</h2>' +
+      '<a class="rail-all" href="' + esc(r.all) + '">شوف الكل</a></div>' +
+      '<div class="rail" data-body="' + esc(r.id) + '">' + sk + '</div>' +
+      '</section>';
+  }
+
+  function fillRail(r, items, eager) {
+    var body = document.querySelector('[data-body="' + r.id + '"]');
+    if (!body) return;
+    if (!items.length) {
+      var sec = body.parentNode;
+      if (sec && sec.classList) sec.hidden = true;
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) html += cardHTML(items[i], eager && i < 3);
+    body.innerHTML = html;
+  }
+
+  /* لو الوركر وقع: نفس فكرة النسخة المحفوظة، بس لكل قسم لوحده */
+  function railFallback(r) {
+    return loadJSON('data/featured.json').then(function (d) {
+      var items = (d.items || []).filter(function (it) {
+        if (r.cat && it.c !== r.cat) return false;
+        return passesQualityGuards(it);
+      });
+      if (r.keep) items = items.filter(r.keep);
+      return items.slice(0, RAIL_N);
+    }).catch(function () { return []; });
+  }
+
+  function renderRails() {
+    var box = document.getElementById('rails');
+    if (!box) return Promise.resolve();
+    document.body.classList.add('rails-mode');
+    box.hidden = false;
+    var html = '';
+    for (var i = 0; i < RAILS.length; i++) html += railShell(RAILS[i]);
+    box.innerHTML = html;
+
+    var instant = loadJSON('data/top.json').then(function (d) {
+      var items = (d.items || []).filter(passesQualityGuards).slice(0, RAIL_N);
+      if (items.length) fillRail(RAILS[0], items, true);
+      return items.length > 0;
+    }).catch(function () { return false; });
+
+    function one(r, i) {
+      return fetch(WORKER + '/section?' + r.sec, { cache: 'no-store' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (d) {
+          var list = (d.products || []).map(mapRemote).filter(passesQualityGuards);
+          if (r.keep) list = list.filter(r.keep);
+          list = list.slice(0, RAIL_N);
+          if (!list.length) throw new Error('empty');
+          fillRail(r, list, i === 0);
+        })
+        .catch(function () {
+          return railFallback(r).then(function (items) { fillRail(r, items, i === 0); });
+        });
+    }
+
+    return instant.then(function () {
+      /* 4 نداءات بالتوازي كحد أقصى، والباقي بعده */
+      var groups = [[0, 1, 2, 3], [4, 5, 6, 7]];
+      return groups.reduce(function (p, g) {
+        return p.then(function () {
+          return Promise.all(g.map(function (i) { return one(RAILS[i], i); }));
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      var sb = stateBox();
+      if (sb) sb.hidden = true;
+    });
+  }
+
   function remoteLoad(reset) {
     if (reset) { state.rpage = 0; state.exhausted = false; }
     var path = (state.q && !state.fb) ? '/search' : '/browse';
@@ -1123,6 +1221,7 @@
     if (state.cat) qs.push('cat=' + encodeURIComponent(state.cat));
     if (state.fType) qs.push('type=' + encodeURIComponent(state.fType));
     if (state.sort === 'cheap') qs.push('sort=price');
+    else if (state.sort === 'save') qs.push('sort=save');
     var isSearch = !!(state.q && !state.fb);
     var termsReady = isSearch ? searchTerms(state.q) : Promise.resolve({ terms: [], tr: '' });
     return termsReady.then(function (res) {
@@ -1167,7 +1266,10 @@
         return priceMatch(it) && discMatch(it);
       }).sort(function (a, b) { return discountPercent(b) - discountPercent(a); });
       var items = q ? base.filter(function (it) { return String(it.t).toLowerCase().indexOf(q) >= 0; }) : base;
-      if (q && !items.length) { items = base; state.fb = true; showFallbackNote(); }
+      if (q && !items.length) {
+        if (state.fType || state.fPrice || state.fDisc) { showEmpty(); return; }
+        items = base; state.fb = true; showFallbackNote();
+      }
       state._saved = items;
       var grid = gridEl();
       if (grid) grid.innerHTML = '';
@@ -1208,7 +1310,7 @@
       if (sb) sb.hidden = false;
       if (!state.shown) showEmpty();
       updateMore();
-    }).catch(function () { return useSavedSet(); });
+    }).catch(function () { showEmpty(); });
   }
 
   /* أول رسم فوري: طقم جاهز صغير (data/top.json) بيترسم قبل ما الوركر يرد،
@@ -1305,6 +1407,9 @@
       });
     }).catch(function () {
       state.loading = false;
+      clearSkeleton();
+      /* النسخة المحفوظة للتصفح العادي بس: لو فيه بحث أو فلتر شغّال، الفاضي أصدق */
+      if (hasFilters()) { if (!state.shown) showEmpty(); updateMore(); return; }
       return useSavedSet();
     });
   }
@@ -1479,8 +1584,9 @@
     var p = new URLSearchParams(location.search);
     state.cat = p.get('cat') || '';
     state.q = (p.get('q') || '').trim();
+    state.view = p.get('view') || '';
     var sortParam = p.get('sort');
-    if (sortParam === 'cheap' || sortParam === 'expensive') state.sort = sortParam;
+    if (sortParam === 'cheap' || sortParam === 'expensive' || sortParam === 'save') state.sort = sortParam;
     state.fType = p.get('type') || '';
     state.fPrice = p.get('price') || '';
     state.fDisc = p.get('disc') || '';
@@ -1528,6 +1634,9 @@
         var ok = false;
         (idx.types || []).forEach(function (t) { if (String(t.y) === String(state.fType)) ok = true; });
         if (!ok) state.fType = '';
+      }
+      if (!state.cat && !state.q && !state.fType && !state.fPrice && !state.fDisc && state.view !== 'grid') {
+        return renderRails();
       }
       return refresh();
     }).catch(function () {
