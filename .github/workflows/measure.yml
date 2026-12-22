@@ -1,0 +1,37 @@
+name: قياس الكتالوج
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: تنزيل الريبو
+        uses: actions/checkout@v4
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: قياس البوابات والسقوف
+        env:
+          FORCE: 'true'
+          MEASURE: '1'
+          MEASURE_CAPS: '25,100,300,500,800,1500,0'
+          MEASURE_OUT: measure-report.json
+          ADMITAD_FEED_URLS: ${{ secrets.ADMITAD_FEED_URLS }}
+        run: node --max-old-space-size=6144 scripts/measure.mjs
+
+      - name: حفظ التقرير
+        run: |
+          git config user.name "khasmli-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add measure-report.json
+          git commit -m "تقرير قياس الكتالوج" || echo "ما اتغيرش حاجة"
+          git push
