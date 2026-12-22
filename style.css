@@ -201,3 +201,25 @@ button{font:inherit;cursor:pointer}
 @keyframes skpulse{0%{opacity:.5}50%{opacity:1}100%{opacity:.5}}
 .sk-media,.sk-line,.sk-price,.sk-cta{animation:skpulse 1.3s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.sk-media,.sk-line,.sk-price,.sk-cta{animation:none}}
+
+/* ===== أقسام الصفحة الرئيسية ===== */
+body.rails-mode .bar-row,
+body.rails-mode #filters,
+body.rails-mode #grid,
+body.rails-mode .more-wrap,
+body.rails-mode #state{display:none}
+.rails{display:flex;flex-direction:column;gap:24px;margin:10px 0 8px}
+.rail-sec{display:block}
+.rail-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
+.rail-head h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.2px}
+.rail-all{font-size:13px;font-weight:500;color:var(--accent);white-space:nowrap}
+.rail-all:hover{text-decoration:underline}
+.rail{
+  display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
+  padding:2px 2px 10px;scrollbar-width:none;
+}
+.rail::-webkit-scrollbar{display:none}
+.rail .card{flex:0 0 auto;width:150px;scroll-snap-align:start}
+@media(min-width:620px){.rail{gap:14px}.rail .card{width:190px}}
+@media(min-width:1100px){.rail .card{width:206px}}
