@@ -37,7 +37,7 @@ const MAX_ITEMS = Number(process.env.MAXITEMS || 110000);   // سقف أمان �
 const MIN_SAVING = 0.50;           // نتجاهل الفروق الأقل من 50 سنت
 const MAX_MS_PER_FEED = Number(process.env.MAX_MS_PER_FEED || 15 * 60 * 1000);  // سقف زمني لكل خلاصة
 const MAX_ROWS_PER_FEED = Number(process.env.MAX_ROWS || 300000);        // سقف صفوف لكل خلاصة
-const MAX_MS_TOTAL = Number(process.env.MAX_MS_TOTAL || 40 * 60 * 1000);     // سقف زمني للعملية كلها
+const MAX_MS_TOTAL = Number(process.env.MAX_MS_TOTAL || 25 * 60 * 1000);     // سقف زمني للعملية كلها
 
 const CATEGORIES = [
   { slug: 'electronics', name: 'الإلكترونيات' },
