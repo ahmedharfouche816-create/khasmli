@@ -843,6 +843,25 @@
     if (sortSel) sortSel.value = state.sort;
   }
 
+  /* أزرار واضحة على كل كارت: حفظ، نسخ الرابط، مشاركة */
+  function cardActions(pid) {
+    var on = isSaved(pid);
+    return '<div class="card-actions">' +
+      '<button class="act act-save" type="button" data-save="' + esc(pid) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+        '<span class="act-lbl">' + (on ? 'محفوظ' : 'حفظ في المحفوظات') + '</span>' +
+      '</button>' +
+      '<button class="act" type="button" data-copy="' + esc(pid) + '">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+        '<span>نسخ الرابط</span>' +
+      '</button>' +
+      '<button class="act" type="button" data-share="' + esc(pid) + '">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '<span>مشاركة</span>' +
+      '</button>' +
+    '</div>';
+  }
+
   function cardHTML(p, eager) {
     var price = money(p.p);
     var d = Math.round(discountPercent(p));
@@ -854,17 +873,10 @@
           '<img loading="' + ((EAGER || eager) ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
           badge +
         '</a>' +
-        (p._id ? '<div class="card-tools">' +
-          '<button class="tool save" type="button" data-save="' + esc(String(p._id)) + '" aria-pressed="' + (isSaved(p._id) ? 'true' : 'false') + '" aria-label="حفظ المنتج" title="حفظ">' +
-            '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
-          '</button>' +
-          '<button class="tool copy" type="button" data-copy="' + esc(String(p._id)) + '" aria-label="نسخ لينك المنتج" title="نسخ اللينك">' +
-            '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
-          '</button>' +
-        '</div>' : '') +
         '<div class="card-body">' +
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
+          (p._id ? cardActions(String(p._id)) : '') +
           '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener"><span class="lbl-full">شوف على علي إكسبريس</span><span class="lbl-short">شوف المنتج</span></a>' +
         '</div>' +
       '</article>';
@@ -1218,7 +1230,11 @@
   function syncSaveButtons(id) {
     var on = isSaved(id);
     var list = document.querySelectorAll('[data-save="' + String(id).replace(/"/g, '') + '"]');
-    for (var i = 0; i < list.length; i++) list[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    for (var i = 0; i < list.length; i++) {
+      list[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      var lbl = list[i].querySelector('.act-lbl');
+      if (lbl) lbl.textContent = on ? 'محفوظ' : 'حفظ في المحفوظات';
+    }
   }
 
   function toggleSave(id) {
@@ -1261,6 +1277,17 @@
     try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
     toast(ok ? 'اتنسخ اللينك' : 'مقدرناش ننسخ، جرّب تاني');
+  }
+
+  function shareLink(id) {
+    var url = productURL(id);
+    var it = state.byId[String(id)];
+    var title = it && it.t ? it.t : 'منتج من عروضك اليومية';
+    if (navigator.share) {
+      navigator.share({ title: title, text: title, url: url }).catch(function () {});
+    } else {
+      fallbackCopy(url);
+    }
   }
 
   function copyLink(id) {
@@ -1812,11 +1839,12 @@
       if (card) recordSeen(card.getAttribute('data-id'));
       return;
     }
-    var t = e.target && e.target.closest ? e.target.closest('[data-save],[data-copy]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-save],[data-copy],[data-share]') : null;
     if (!t) return;
     e.preventDefault();
     e.stopPropagation();
     if (t.hasAttribute('data-save')) toggleSave(t.getAttribute('data-save'));
+    else if (t.hasAttribute('data-share')) shareLink(t.getAttribute('data-share'));
     else copyLink(t.getAttribute('data-copy'));
   });
 
