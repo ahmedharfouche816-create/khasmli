@@ -317,9 +317,16 @@ async function catalogQuery(env, url) {
   const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10) || 0);
   const sort = url.searchParams.get('sort') === 'price' ? 'price ASC' : 'disc DESC';
 
-  const like = (t) => '%' + String(t).replace(/[%_]/g, '').replace(/\s+/g, ' ') + '%';
+  /* المطابقة بحدود كلمة: بنحط مسافة قبل العنوان وبعديه، والباترن بيبدأ بمسافة،
+     عشان "watch" ما تطابقش جوه "swatch"، و"hair clip" تلاقي "Hair Clips" */
+  const clean = (t) => String(t).replace(/[%_]/g, '').replace(/[\u2019'`]/g, '').replace(/\s+/g, ' ').trim();
+  /* العنوان من غير علامات اقتباس، عشان "men's" تتطابق مع "mens" اللي الصفحة بتبعتها */
+  const NORM = "(' ' || replace(replace(tnorm, '''', ''), '\u2019', '') || ' ')";
+  const frag = (t) => {
+    const c = clean(t);
+    return { sql: NORM + ' LIKE ?', param: '% ' + c + '%', pos: ' ' + c };
+  };
 
-  /* مفيش كلمات: تصفح عادي */
   if (!terms.length) {
     const w = [];
     const p = [];
@@ -332,29 +339,29 @@ async function catalogQuery(env, url) {
   }
 
   /* الترتيب بالطبقات: العبارة الكاملة، وبعدها كل الكلمات، وبعدها أي كلمة.
-     وجوه كل طبقة: الكلمة اللي في أول العنوان تسبق اللي في آخره، والخصم يفصل */
+     وجوه كل طبقة: موضع الكلمة الأساسية (آخر كلمة في العبارة) في العنوان، والخصم يفصل */
   const phrase = phraseIn || (terms.length > 1 ? terms.join(' ') : terms[0]);
   const andTerms = andIn.length ? andIn : terms.slice(0, 4);
-  const innerParams = [];
-  innerParams.push(like(phrase));
-  andTerms.forEach((t) => innerParams.push(like(t)));
-  /* موضع المطابقة: بنقيسه على آخر كلمة في العبارة (الاسم الأساسي في الإنجليزي:
-     hair clip -> clip، men's watch -> watch) عشان المعدّل زي "men's" ما يسبقش الاسم */
   const posTerm = andTerms.length ? andTerms[andTerms.length - 1] : phrase;
-  innerParams.push(posTerm); innerParams.push(posTerm);
+  const phF = frag(phrase);
+  const posF = frag(posTerm);
+  const innerParams = [phF.param];
+  andTerms.forEach((t) => innerParams.push(frag(t).param));
+  innerParams.push(posF.pos, posF.pos);
 
   const where = [];
   if (cat) { where.push('cat = ?'); innerParams.push(cat); }
   if (type) { where.push('type = ?'); innerParams.push(type); }
-  const anyClause = terms.map(() => 'tnorm LIKE ?').join(' OR ');
-  terms.forEach((t) => innerParams.push(like(t)));
+  const anyFrags = terms.map(frag);
+  const anyClause = anyFrags.map((f) => f.sql).join(' OR ');
+  anyFrags.forEach((f) => innerParams.push(f.param));
 
-  const mExpr = andTerms.map(() => 'CASE WHEN tnorm LIKE ? THEN 1 ELSE 0 END').join(' + ');
-  const posExpr = 'CASE WHEN instr(tnorm, ?) > 0 THEN instr(tnorm, ?) ELSE 9999 END';
+  const mExpr = andTerms.map((t) => 'CASE WHEN ' + frag(t).sql + ' THEN 1 ELSE 0 END').join(' + ');
+  const posExpr = 'CASE WHEN instr(' + NORM + ', ?) > 0 THEN instr(' + NORM + ', ?) ELSE 9999 END';
 
   const sql = 'SELECT *, (CASE WHEN ph = 1 THEN 3 WHEN m = ? THEN 2 ELSE 1 END) AS tier FROM (' +
     'SELECT id,title,type,cat,price,old,disc,img,url,' +
-    ' (CASE WHEN tnorm LIKE ? THEN 1 ELSE 0 END) AS ph,' +
+    ' (CASE WHEN ' + phF.sql + ' THEN 1 ELSE 0 END) AS ph,' +
     ' (' + mExpr + ') AS m,' +
     ' ' + posExpr + ' AS pos' +
     ' FROM products WHERE ' + (where.length ? where.join(' AND ') + ' AND ' : '') + '(' + anyClause + ')' +
