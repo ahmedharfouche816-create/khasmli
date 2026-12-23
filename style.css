@@ -341,3 +341,70 @@ body{padding-bottom:calc(var(--bar-h) + env(safe-area-inset-bottom))}
 .btn.ghost{background:transparent;color:var(--accent)}
 .btn.ghost:hover{background:var(--accent-soft)}
 .hero-cta{margin:18px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+
+/* ===== التطبيق: زر الوضع الليلي على الشمال، شريط التثبيت، وشريط مفيش نت ===== */
+/* الزرار بياخد آخِر مكان في الهيدر = أقصى الشمال في RTL، بعيد عن اللوجو */
+.head-row > .icon-btn:last-child{margin-inline-start:auto}
+.icon-btn .ic-sun[hidden],.icon-btn .ic-moon[hidden]{display:none}
+.icon-btn[aria-pressed="true"]{background:var(--surface-2)}
+
+.kh-notices{display:flex;flex-direction:column}
+.install-bar,.offline-bar{
+  width:calc(100% - 32px);max-width:1180px;margin:10px auto 0;
+  display:flex;align-items:center;gap:10px;
+  border-radius:14px;padding:10px 12px;
+  opacity:0;transform:translateY(-8px);
+  transition:opacity .22s ease,transform .22s ease;
+}
+.install-bar.show,.offline-bar.show{opacity:1;transform:none}
+.install-bar{background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.offline-bar{
+  background:color-mix(in srgb, #fc7533 12%, var(--surface));
+  border:1px solid color-mix(in srgb, #fc7533 34%, var(--line));
+  font-size:13px;line-height:1.45;
+}
+.offline-bar b{font-size:13.5px;white-space:nowrap}
+.offline-bar span{color:var(--muted)}
+.install-ico{flex:0 0 auto;display:grid;place-items:center;width:34px;height:34px}
+.install-txt{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:0;line-height:1.35}
+.install-txt b{font-size:14px}
+.install-txt span{font-size:12.5px;color:var(--muted)}
+.install-go{
+  flex:0 0 auto;border:0;background:var(--accent);color:var(--accent-ink);
+  border-radius:999px;padding:9px 18px;font-size:13.5px;font-weight:500;
+  transition:filter .15s ease,transform .12s ease;
+}
+.install-go:hover{filter:brightness(.94)}
+.install-go:active{transform:scale(.97)}
+.install-x{
+  flex:0 0 auto;width:32px;height:32px;display:grid;place-items:center;
+  border:0;background:transparent;color:var(--muted);border-radius:10px;
+}
+.install-x:hover{background:var(--surface-2);color:var(--text)}
+@media(max-width:560px){
+  .install-bar,.offline-bar{margin-top:8px;padding:9px 10px;gap:8px}
+  .install-txt b{font-size:13.5px}
+  .install-txt span{font-size:12px}
+  .install-go{padding:8px 14px;font-size:13px}
+  .offline-bar{flex-wrap:wrap;gap:2px 8px;font-size:12.5px}
+  .offline-bar span{flex:1 1 100%}
+}
+
+/* سطر «البحث محتاج إنترنت» تحت مربع البحث */
+.search-note{
+  flex:1 1 100%;order:4;margin:6px 0 0;font-size:12.5px;line-height:1.5;
+  color:color-mix(in srgb, #fc7533 70%, var(--text));
+}
+
+/* صفحة مفيش نت */
+.off-page{padding:34px 16px 10px}
+.off-card{
+  max-width:560px;margin:0 auto;text-align:center;
+  border:1px dashed var(--line);border-radius:var(--radius);
+  padding:30px 22px;background:var(--surface);
+}
+.off-ico{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:999px;background:var(--surface-2);color:var(--muted);margin-bottom:12px}
+.off-card h1{font-size:20px;margin:0 0 8px}
+.off-card p{margin:0;color:var(--muted);font-size:14px;line-height:1.75}
+.off-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:18px 0 4px}
+.off-hint{margin:14px 0 0;font-size:12.5px}

@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark')t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-source="preview.json" data-worker="">
 <div class="stage">
@@ -61,6 +62,7 @@
 <footer style="margin-top:6px"><span style="font-weight:600;color:var(--muted)">الموقع بياخد عمولة على المشتريات من لينكاته، من غير ما تدفع أكتر.</span></footer>
 </div>
 <div class="toast" id="toast">تم نسخ الكوبون ✔</div>
+<script src="pwa.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

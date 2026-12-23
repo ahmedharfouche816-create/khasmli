@@ -52,25 +52,14 @@
   function passesQualityGuards(p) {
     return Number(p.p) >= 2 && discountPercent(p) <= 90;
   }
-  /* ---------- theme ---------- */
-  var root = document.documentElement;
-  function applyTheme(t) {
-    root.setAttribute('data-theme', t);
-    try { localStorage.setItem('theme', t); } catch (e) {}
+  /* ---------- الشبكة ---------- */
+  /* الوضع الليلي وزر التثبيت اتنقلوا لـ pwa.js، بيشتغلوا في كل الصفحات */
+  function isOffline() { return navigator.onLine === false; }
+
+  /* بنقول لـ pwa.js إن الشبكة واقعة عشان يطلّع شريط «مفيش نت» */
+  function notifyNetDown() {
+    try { window.dispatchEvent(new CustomEvent('kh:netdown')); } catch (e) {}
   }
-  (function initTheme() {
-    var forced = new URLSearchParams(location.search).get('theme');
-    if (forced === 'dark' || forced === 'light') { applyTheme(forced); return; }
-    var saved = null;
-    try { saved = localStorage.getItem('theme'); } catch (e) {}
-    if (saved === 'light' || saved === 'dark') { applyTheme(saved); return; }
-    var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyTheme(dark ? 'dark' : 'light');
-  })();
-  var themeBtn = document.getElementById('theme-btn');
-  if (themeBtn) themeBtn.addEventListener('click', function () {
-    applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-  });
 
   function normText(s) {
     var x = String(s == null ? '' : s);
@@ -1110,8 +1099,9 @@
     }
   }
 
-  /* ---------- اللي فتحته: آخر 20 منتج على الجهاز بس ---------- */
+  /* ---------- اللي فتحته: آخر 200 منتج على الجهاز بس ---------- */
   var SEEN_KEY = 'kh:seen';
+  var SEEN_MAX = 200;
 
   function readSeen() {
     try { var v = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -1122,7 +1112,7 @@
     if (!it) return;
     var list = readSeen().filter(function (x) { return String(x && x._id) !== String(id); });
     list.unshift({ _id: String(id), t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, c: it.c, y: it.y, ts: Date.now() });
-    list = list.slice(0, 40);
+    list = list.slice(0, SEEN_MAX);
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(list)); } catch (e) {}
   }
 
@@ -1137,7 +1127,7 @@
     document.title = 'المشاهدة — خصملي';
     var sb = stateBox();
     if (!list.length) {
-      if (sb) { sb.hidden = false; setState('لم تفتح أي منتج بعد', 'تظهر هنا آخر 40 منتجًا فتحتها.'); }
+      if (sb) { sb.hidden = false; setState('لم تفتح أي منتج بعد', 'تظهر هنا آخر ' + SEEN_MAX + ' منتجًا فتحتها.'); }
     } else {
       if (sb) sb.hidden = true;
       appendCards(list);
@@ -1232,6 +1222,8 @@
     function one(r, i) {
       /* أول 24 في الترتيب كله 90% (نفس عروض اليوم)، فنطاق 70-85% بيبدأ من صفحة 5 */
       var start = r.start || 0;
+      /* مفيش نت: منستناش طلبات هتفشل، بنروح على المحفوظ على طول */
+      if (isOffline()) return railFallback(r).then(function (items) { fillRail(r, items, i === 0); });
       var url = r.path ? (r.path + '&page=' + start) : ('/section?' + r.sec);
       return grab(url)
         .then(function (list) {
@@ -1250,6 +1242,7 @@
           fillRail(r, list, i === 0);
         })
         .catch(function () {
+          notifyNetDown();
           return railFallback(r).then(function (items) { fillRail(r, items, i === 0); });
         });
     }
@@ -1293,7 +1286,9 @@
         res.terms.forEach(function (t) { qs.push('q=' + encodeURIComponent(t)); });
       }
       return fetch(WORKER + path + '?' + qs.join('&'), { cache: 'no-store' }).then(function (r) {
+        if (r.status === 503) { state.netDown = true; throw new Error('offline'); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
+        state.netDown = false;
         return r.json();
       }).then(function (d) {
         var raw = d.products || [];
@@ -1311,6 +1306,10 @@
           showTranslated('');
         }
         return list;
+      }).catch(function (err) {
+        state.netDown = true;
+        notifyNetDown();
+        throw err;
       });
     });
   }
@@ -1320,7 +1319,7 @@
     state.remote = false;
     state.sk = false;
     state.savedSet = true;
-    setMeta('نسخة محفوظة');
+    setMeta(isOffline() ? 'نسخة محفوظة · مفيش نت' : 'نسخة محفوظة');
     return loadJSON('data/featured.json').then(function (d) {
       var q = (state.q || '').toLowerCase();
       var base = (d.items || []).filter(function (it) {
@@ -1450,6 +1449,7 @@
     state.loading = true;
     if (reset) {
       state.shown = 0;
+      state.netDown = false;
       var g = gridEl();
       if (g) g.innerHTML = '';
     }
@@ -1470,6 +1470,12 @@
     }).catch(function () {
       state.loading = false;
       clearSkeleton();
+      if (isOffline() || state.netDown) {
+        if (state.q) { showOfflineState('البحث محتاج إنترنت'); return; }
+        if (!state.shown) return useSavedSet();
+        showOfflineState();
+        return;
+      }
       /* النسخة المحفوظة للتصفح العادي بس: لو فيه بحث أو فلتر شغّال، الفاضي أصدق */
       if (hasFilters()) { if (!state.shown) showEmpty(); updateMore(); return; }
       return useSavedSet();
@@ -1494,6 +1500,31 @@
     } else {
       setState('لا توجد منتجات متاحة الآن', 'لم تُحمَّل منتجات بعد.');
     }
+  }
+
+  /* مفيش نت: البحث والمنتجات الجديدة محتاجة الشبكة، وبنقولها بصراحة بدل ما الصفحة تلف */
+  function offlineSearch() {
+    var row = document.querySelector('.head-row');
+    if (row && !document.getElementById('off-note')) {
+      var n = document.createElement('p');
+      n.id = 'off-note';
+      n.className = 'search-note';
+      n.textContent = 'البحث محتاج إنترنت. المحفوظات والمشاهدة شغالين من غير نت.';
+      row.appendChild(n);
+      setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 7000);
+    }
+    toast('البحث محتاج إنترنت');
+  }
+
+  function showOfflineState(title) {
+    var sb = stateBox();
+    if (!sb) return;
+    var grid = gridEl();
+    if (grid && sb.parentNode && sb.nextElementSibling !== grid) sb.parentNode.insertBefore(sb, grid);
+    sb.hidden = false;
+    setState(title || 'محتاج إنترنت',
+      'النت واقف دلوقتي. الصفحات اللي زرتها والمحفوظات والمشاهدة شغالين، والبحث بيرجع أول ما النت يرجع.');
+    updateMore();
   }
 
   function setState(title, text) {
@@ -1628,6 +1659,7 @@
     if (form) form.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = (input.value || '').trim();
+      if (isOffline()) { offlineSearch(); return; }
       location.href = 'search.html' + (v ? '?q=' + encodeURIComponent(v) : '');
     });
 
@@ -1678,6 +1710,7 @@
       }
       return refresh();
     }).catch(function () {
+      if (isOffline()) { showOfflineState('محتاج نت أول مرة'); return; }
       var sb = stateBox();
       if (sb) sb.hidden = false;
       setState('لا توجد منتجات متاحة الآن', 'لم يُحمَّل ملف البيانات بعد.');
