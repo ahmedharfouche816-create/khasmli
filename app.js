@@ -1263,7 +1263,7 @@
 
   function productURL(id) {
     var base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
-    return base + 'product.html?id=' + encodeURIComponent(id);
+    return base + 'product?id=' + encodeURIComponent(id);
   }
 
   function fallbackCopy(text) {
