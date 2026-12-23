@@ -843,21 +843,20 @@
     if (sortSel) sortSel.value = state.sort;
   }
 
-  /* أزرار واضحة على كل كارت: حفظ، نسخ الرابط، مشاركة */
+  /* أزرار أيقونات في صف واحد على كل كارت: حفظ، نسخ الرابط، مشاركة */
   function cardActions(pid) {
     var on = isSaved(pid);
+    var saveLbl = on ? 'محفوظ' : 'حفظ في المحفوظات';
     return '<div class="card-actions">' +
-      '<button class="act act-save" type="button" data-save="' + esc(pid) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
-        '<span class="act-lbl">' + (on ? 'محفوظ' : 'حفظ في المحفوظات') + '</span>' +
+      '<button class="act act-save" type="button" data-save="' + esc(pid) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
+        ' aria-label="' + saveLbl + '" title="' + saveLbl + '">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
       '</button>' +
-      '<button class="act" type="button" data-copy="' + esc(pid) + '">' +
-        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
-        '<span>نسخ الرابط</span>' +
+      '<button class="act" type="button" data-copy="' + esc(pid) + '" aria-label="نسخ الرابط" title="نسخ الرابط">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
       '</button>' +
-      '<button class="act" type="button" data-share="' + esc(pid) + '">' +
-        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        '<span>مشاركة</span>' +
+      '<button class="act" type="button" data-share="' + esc(pid) + '" aria-label="مشاركة" title="مشاركة">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
       '</button>' +
     '</div>';
   }
@@ -1232,8 +1231,8 @@
     var list = document.querySelectorAll('[data-save="' + String(id).replace(/"/g, '') + '"]');
     for (var i = 0; i < list.length; i++) {
       list[i].setAttribute('aria-pressed', on ? 'true' : 'false');
-      var lbl = list[i].querySelector('.act-lbl');
-      if (lbl) lbl.textContent = on ? 'محفوظ' : 'حفظ في المحفوظات';
+      list[i].setAttribute('aria-label', on ? 'محفوظ' : 'حفظ في المحفوظات');
+      list[i].setAttribute('title', on ? 'محفوظ' : 'حفظ في المحفوظات');
     }
   }
 
