@@ -1479,7 +1479,15 @@
     var path = (state.q && !state.fb) ? '/search' : '/browse';
     var qs = ['page=' + state.rpage];
     if (state.cat) qs.push('cat=' + encodeURIComponent(state.cat));
-    if (state.fType) qs.push('type=' + encodeURIComponent(state.fType));
+    if (state.fType) {
+      /* الوركر بيخزّن اسم النوع بالعربي، والقائمة بتبعث رقم الفهرس — بنحوّل الاسم قبل الطلب */
+      var tyName = '';
+      var tyList = (state.index && state.index.types) || [];
+      for (var ti = 0; ti < tyList.length; ti++) {
+        if (String(tyList[ti].y) === String(state.fType)) { tyName = tyList[ti].name || ''; break; }
+      }
+      if (tyName) qs.push('type=' + encodeURIComponent(tyName));
+    }
     if (state.sort === 'cheap') qs.push('sort=price');
     else if (state.sort === 'save') qs.push('sort=save');
     var isSearch = !!(state.q && !state.fb);
