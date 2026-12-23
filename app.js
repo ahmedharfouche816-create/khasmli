@@ -1,4 +1,4 @@
-/* عروضك اليومية — منطق المتجر */
+/* خصملي — منطق المتجر */
 
 (function () {
   'use strict';
@@ -1281,7 +1281,7 @@
   function shareLink(id) {
     var url = productURL(id);
     var it = state.byId[String(id)];
-    var title = it && it.t ? it.t : 'منتج من عروضك اليومية';
+    var title = it && it.t ? it.t : 'منتج من خصملي';
     if (navigator.share) {
       /* لو الجهاز مش بيعرف يشارك (ديسكتوب غالبًا) أو المشاركة فشلت، ننسخ اللينك
          ونقول للمستخدم. لو هو اللي قفل الشيت بنفسه، منعملش حاجة */
@@ -1344,7 +1344,7 @@
     grid.innerHTML = '';
     state.shown = 0;
     setTitle('المشاهدة');
-    document.title = 'المشاهدة — عروضك اليومية';
+    document.title = 'المشاهدة — خصملي';
     var sb = stateBox();
     if (!list.length) {
       if (sb) { sb.hidden = false; setState('لم تفتح أي منتج بعد', 'تظهر هنا آخر 40 منتجًا فتحتها.'); }
@@ -1381,7 +1381,7 @@
     state.shown = 0;
     if (cached.length) appendCards(cached);
     setTitle('المحفوظات');
-    document.title = 'المحفوظات — عروضك اليومية';
+    document.title = 'المحفوظات — خصملي';
     var sb = stateBox();
     if (sb) {
       if (!ids.length) {
@@ -1807,7 +1807,7 @@
   function refresh() {
     setTitle(describe());
     var cat = state.cat ? catMeta(state.cat) : null;
-    document.title = (state.q ? 'بحث: ' + state.q + ' — ' : (cat ? cat.name + ' — ' : '')) + 'عروضك اليومية';
+    document.title = (state.q ? 'بحث: ' + state.q + ' — ' : (cat ? cat.name + ' — ' : '')) + 'خصملي';
     var hero = document.getElementById('hero');
     if (hero) hero.hidden = !!(state.cat || state.q || hasFilters());
 
