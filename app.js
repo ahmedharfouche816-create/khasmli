@@ -876,7 +876,7 @@
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
           (p._id ? cardActions(String(p._id)) : '') +
-          '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener"><span class="lbl-full">اعرض على علي إكسبريس</span><span class="lbl-short">عرض المنتج</span></a>' +
+          '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener"><span class="lbl-full">عرض في علي إكسبريس</span><span class="lbl-short">عرض في علي إكسبريس</span></a>' +
         '</div>' +
       '</article>';
   }
