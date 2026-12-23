@@ -1887,7 +1887,7 @@
     if (form) form.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = (input.value || '').trim();
-      location.href = 'index.html' + (v ? '?q=' + encodeURIComponent(v) : '');
+      location.href = 'search.html' + (v ? '?q=' + encodeURIComponent(v) : '');
     });
 
     var more = moreEl();
