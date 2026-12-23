@@ -156,6 +156,7 @@
           '<img src="' + esc(p.i) + '" alt="' + esc(p.t) + '" referrerpolicy="no-referrer">' +
         '</a>' +
         '<div class="pdp-info">' +
+          (p.ty ? '<div class="pdp-type">' + esc(p.ty) + '</div>' : '') +
           '<h1>' + esc(p.t) + '</h1>' +
           '<div class="pdp-price">' +
             '<span class="price">' + money(price) + '</span>' +
@@ -172,8 +173,11 @@
               '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
             '</button>' +
           '</div>' +
+          '<div class="pdp-note"><span>خصملي لا يبيع ولا يشحن. نجمع منتجات علي إكسبريس المخفّضة.</span>' +
+            '<span>الشراء والدفع يتمّان على علي إكسبريس.</span></div>' +
         '</div>' +
       '</div>';
+      try { performance.mark('pdp-rendered'); } catch (e) {}
       var saveBtn = document.getElementById('pdp-save');
       saveBtn.addEventListener('click', function () {
         var list = readSaved();
