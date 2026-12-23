@@ -72,6 +72,8 @@
 <script>
 (function () {
   var WORKER = 'https://khasmli.ahmedharfouche816.workers.dev';
+  var SAVED_KEY = 'kh:saved';
+  var SEEN_KEY = 'kh:seen';
   var box = document.getElementById('pdp-card');
   var id = '';
   try { id = new URLSearchParams(location.search).get('id') || ''; } catch (e) {}
@@ -89,7 +91,54 @@
     box.innerHTML = '<div class="state"><b>' + esc(title) + '</b><p>' + esc(text) +
       ' <a href="index.html">عرض كل المنتجات</a></p></div>';
   }
+  function readSaved() {
+    try { var v = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function writeSaved(list) { try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch (e) {} }
+  function isSaved() { return readSaved().indexOf(String(id)) !== -1; }
+  function badge() {
+    var el = document.getElementById('tab-saved-count');
+    if (!el) return;
+    var n = readSaved().length;
+    el.textContent = n ? String(n) : '';
+    el.hidden = !n;
+  }
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.className = 'toast show';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function () { t.className = 'toast'; }, 1800);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
+  }
+  function recordSeen(p) {
+    var list = [];
+    try { var v = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); list = Array.isArray(v) ? v : []; } catch (e) {}
+    list = list.filter(function (x) { return String(x && x._id) !== String(id); });
+    list.unshift({ _id: String(id), t: p.t, p: p.p, o: p.o, i: p.i, u: p.u, c: p.c, y: p.y, ts: Date.now() });
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(list.slice(0, 40))); } catch (e) {}
+  }
+  function copyUrl() {
+    var url = location.href.split('#')[0];
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { toast('نُسخ الرابط'); }, function () { fallbackCopy(url); });
+    } else { fallbackCopy(url); }
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    toast(ok ? 'نُسخ الرابط' : 'تعذر النسخ، حاول مرة أخرى');
+  }
 
+  badge();
   if (!id) { fail('الرابط غير مكتمل', 'لا يوجد رقم منتج في الرابط.'); return; }
 
   fetch(WORKER + '/product?id=' + encodeURIComponent(id), { cache: 'no-store' })
@@ -100,6 +149,8 @@
       var old = Number(p.o) || 0;
       var off = old > price ? Math.round(100 * (old - price) / old) : 0;
       document.title = String(p.t || '').slice(0, 70) + ' — خصملي';
+      var saved = isSaved();
+      var saveLbl = saved ? 'محفوظ' : 'حفظ في المحفوظات';
       box.innerHTML = '<div class="pdp-grid">' +
         '<a class="pdp-media" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">' +
           '<img src="' + esc(p.i) + '" alt="' + esc(p.t) + '" referrerpolicy="no-referrer">' +
@@ -112,8 +163,33 @@
             (off ? '<span class="pdp-off">-' + off + '%</span>' : '') +
           '</div>' +
           '<a class="cta pdp-cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">عرض في علي إكسبريس</a>' +
+          '<div class="card-actions pdp-actions">' +
+            '<button class="act act-save" type="button" id="pdp-save" aria-pressed="' + (saved ? 'true' : 'false') + '"' +
+              ' aria-label="' + saveLbl + '" title="' + saveLbl + '">' +
+              '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+            '</button>' +
+            '<button class="act" type="button" id="pdp-copy" aria-label="نسخ الرابط" title="نسخ الرابط">' +
+              '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+            '</button>' +
+          '</div>' +
         '</div>' +
       '</div>';
+      var saveBtn = document.getElementById('pdp-save');
+      saveBtn.addEventListener('click', function () {
+        var list = readSaved();
+        var on = list.indexOf(String(id)) !== -1;
+        list = on ? list.filter(function (x) { return String(x) !== String(id); }) : [String(id)].concat(list);
+        writeSaved(list);
+        var nowOn = !on;
+        var lbl = nowOn ? 'محفوظ' : 'حفظ في المحفوظات';
+        saveBtn.setAttribute('aria-pressed', nowOn ? 'true' : 'false');
+        saveBtn.setAttribute('aria-label', lbl);
+        saveBtn.setAttribute('title', lbl);
+        badge();
+      });
+      document.getElementById('pdp-copy').addEventListener('click', copyUrl);
+      recordSeen(p);
+      badge();
     })
     .catch(function () { fail('المنتج غير موجود', 'قد يكون أُزيل من الكتالوج أو أن الرابط قديم.'); });
 })();
