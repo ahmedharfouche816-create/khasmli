@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /preview.html
 
-Sitemap: https://ahmedharfouche816-create.github.io/khasmli/sitemap.xml
+Sitemap: https://khasmli.pages.dev/sitemap.xml
