@@ -62,7 +62,7 @@ async function measure(c) {
       const rs = await query(c, p.sql);
       const first = (rs && rs[0]) || {};
       rows = first.meta ? first.meta.rows_read : null;
-      ms = first.meta && first.meta.duration != null ? Math.round(first.meta.duration * 1000) : Date.now() - t0;
+      ms = Date.now() - t0;   /* وقت الحائط من هنا: meta.duration وحدته مش واضحة */
     } catch (e) {
       err = String(e.message).slice(0, 120);
     }
