@@ -227,19 +227,20 @@ body.rails-mode #state{display:none}
 /* ===== أدوات الكارت: حفظ ونسخ ===== */
 .card{position:relative}
 
-/* أزرار الكارت بالنص: حفظ / نسخ / مشاركة، كل واحد بعرض الكارت */
-.card-actions{display:flex;flex-direction:column;gap:6px;margin:2px 0 2px}
+/* أزرار الكارت كأيقونات في صف واحد: قلب للحفظ / لينك للنسخ / سهم للمشاركة، بدون نص */
+.card-actions{display:flex;flex-direction:row;gap:8px;margin:6px 0 2px}
 .card-actions .act{
-  display:flex;align-items:center;justify-content:center;gap:6px;
+  flex:1 1 0;min-width:0;height:34px;padding:0;
+  display:flex;align-items:center;justify-content:center;
   border:1px solid var(--line);background:var(--surface);color:var(--text);
-  border-radius:var(--radius-sm);padding:8px 6px;font-size:11.5px;line-height:1.2;
-  white-space:nowrap;overflow:hidden;
+  border-radius:var(--radius-sm);
 }
-.card-actions .act svg{flex:0 0 auto;opacity:.85}
+.card-actions .act svg{flex:0 0 auto;opacity:.9}
 .card-actions .act:hover{background:var(--surface-2)}
+.card-actions .act:active{transform:scale(.97)}
 .card-actions .act-save[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .card-actions .act-save[aria-pressed="true"] svg path{fill:currentColor}
-@media(min-width:620px){.card-actions .act{font-size:12px;padding:9px 8px}}
+@media(min-width:620px){.card-actions .act{height:36px}}
 .card-tools{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:3}
 .card-tools .tool{
   width:36px;height:36px;border-radius:999px;padding:0;display:grid;place-items:center;
