@@ -515,7 +515,7 @@
     return idx;
   })();
 
-  var SUGGEST_WORDS = ['بطاقة ذاكرة', 'بلوزة', 'تيشيرت', 'كوب', 'شنطة', 'مقلاة', 'مكواة شعر', 'سماعة', 'ساعة'];
+  var SUGGEST_WORDS = ['بطاقة ذاكرة', 'بلوزة', 'قميص', 'كوب', 'حقيبة', 'مقلاة', 'مكواة شعر', 'سماعة', 'ساعة'];
 
   function phrasesOf(list) {
     return list.map(function (p) { return p.split(' ').filter(Boolean); });
@@ -876,7 +876,7 @@
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
           (p._id ? cardActions(String(p._id)) : '') +
-          '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener"><span class="lbl-full">شوف على علي إكسبريس</span><span class="lbl-short">شوف المنتج</span></a>' +
+          '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener"><span class="lbl-full">اعرض على علي إكسبريس</span><span class="lbl-short">عرض المنتج</span></a>' +
         '</div>' +
       '</article>';
   }
@@ -1083,8 +1083,8 @@
       d.textContent = txt;   /* نص بس، مفيش HTML */
       el.appendChild(d);
     };
-    if (tr && state.q) line('بنبحث بالكلمة دي: ' + tr.slice(0, 80));
-    if (loose && state.q) line('مفيش مطابقة دقيقة للكلمة دي — دي أقرب حاجة عندنا، الأعلى خصمًا.');
+    if (tr && state.q) line('البحث بالكلمة: ' + tr.slice(0, 80));
+    if (loose && state.q) line('لا توجد مطابقة دقيقة — هذه أقرب النتائج الأعلى خصمًا.');
     el.hidden = !el.childNodes.length;
   }
 
@@ -1160,7 +1160,7 @@
     for (var i = 0; i < 4; i++) sk += skeletonHTML();
     return '<section class="rail-sec" data-rail="' + esc(r.id) + '">' +
       '<div class="rail-head"><h2>' + esc(r.title) + '</h2>' +
-      '<a class="rail-all" href="' + esc(r.all) + '">شوف الكل</a></div>' +
+      '<a class="rail-all" href="' + esc(r.all) + '">عرض الكل</a></div>' +
       '<div class="rail" data-body="' + esc(r.id) + '">' + sk + '</div>' +
       '</section>';
   }
@@ -1246,12 +1246,12 @@
       var it = state.byId[id];
       if (it) snaps[id] = { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, c: it.c, y: it.y, _id: id };
       writeSnaps(snaps);
-      toast('اتحفظ في المحفوظات');
+      toast('أُضيف إلى المحفوظات');
     } else {
       ids.splice(at, 1);
       delete snaps[id];
       writeSnaps(snaps);
-      toast('اتشال من المحفوظات');
+      toast('أُزيل من المحفوظات');
     }
     try { localStorage.setItem(SAVED_KEY, JSON.stringify(ids)); } catch (e) {}
     syncSaveButtons(id);
@@ -1275,7 +1275,7 @@
     var ok = false;
     try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
-    toast(ok ? 'اتنسخ اللينك' : 'مقدرناش ننسخ، جرّب تاني');
+    toast(ok ? 'نُسخ الرابط' : 'تعذر النسخ، حاول مرة أخرى');
   }
 
   function shareLink(id) {
@@ -1297,7 +1297,7 @@
   function copyLink(id) {
     var url = productURL(id);
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(function () { toast('اتنسخ اللينك'); }, function () { fallbackCopy(url); });
+      navigator.clipboard.writeText(url).then(function () { toast('نُسخ الرابط'); }, function () { fallbackCopy(url); });
     } else {
       fallbackCopy(url);
     }
@@ -1343,11 +1343,11 @@
     var list = readSeen();
     grid.innerHTML = '';
     state.shown = 0;
-    setTitle('اللي فتحته');
-    document.title = 'اللي فتحته — عروضك اليومية';
+    setTitle('المشاهدة');
+    document.title = 'المشاهدة — عروضك اليومية';
     var sb = stateBox();
     if (!list.length) {
-      if (sb) { sb.hidden = false; setState('لسه مفتحتش حاجة', 'أول ما تفتح منتج هتلاقيه هنا. بنسيب آخر 40 منتج بس.'); }
+      if (sb) { sb.hidden = false; setState('لم تفتح أي منتج بعد', 'تظهر هنا آخر 40 منتجًا فتحتها.'); }
     } else {
       if (sb) sb.hidden = true;
       appendCards(list);
@@ -1358,10 +1358,10 @@
       b.id = 'clear-seen';
       b.type = 'button';
       b.className = 'clear-list';
-      b.textContent = 'امسح القائمة';
+      b.textContent = 'مسح القائمة';
       b.addEventListener('click', function () {
         try { localStorage.removeItem(SEEN_KEY); } catch (e) {}
-        toast('اتمسحت القائمة');
+        toast('تم مسح القائمة');
         renderSeen();
       });
       tools.appendChild(b);
@@ -1386,7 +1386,7 @@
     if (sb) {
       if (!ids.length) {
         sb.hidden = false;
-        setState('مفيش حاجات محفوظة', 'دوس على القلب على أي منتج وهتلاقيه هنا.');
+        setState('لا توجد منتجات محفوظة', 'اضغط القلب على أي منتج لحفظه.');
       } else {
         sb.hidden = true;
       }
@@ -1563,8 +1563,8 @@
     if (grid && sb.parentNode && sb.nextElementSibling !== grid) sb.parentNode.insertBefore(sb, grid);
     sb.hidden = false;
     var cn = state.cat ? (catMeta(state.cat) || {}).name : '';
-    setState('مفيش نتائج مطابقة لـ «' + state.q + '»',
-      'دي أقرب حاجة عندنا دلوقتي' + (cn ? ' في ' + cn : '') + ' — الأعلى خصمًا. جرّب كلمة تانية أو شوف الأقسام.');
+    setState('لا توجد نتائج مطابقة لـ «' + state.q + '»',
+      'هذه أقرب النتائج' + (cn ? ' في ' + cn : '') + ' — الأعلى خصمًا.');
   }
 
   function renderFallback() {
@@ -1722,7 +1722,7 @@
         var sb = stateBox();
         if (sb && !state.shown) {
           sb.hidden = false;
-          setState('مفيش منتجات متاحة دلوقتي', 'مقدرناش نجيب المنتجات المرة دي. جرّب تحديث الصفحة بعد شوية.');
+          setState('لا توجد منتجات متاحة الآن', 'تعذر تحميل المنتجات. حدّث الصفحة بعد قليل.');
         }
       });
   }
@@ -1733,13 +1733,13 @@
     sb.hidden = false;
     if (state.q) {
       var sug = suggestWords(state.searchCacheAll || []);
-      setState('مفيش نتيجة للبحث ده',
-        'مفيش حاجة اسمها «' + state.q + '» في المنتجات المتاحة دلوقتي.' +
+      setState('لا نتائج لهذا البحث',
+        'لا يوجد «' + state.q + '» في المنتجات المتاحة.' +
         (sug.length ? ' جرّب: ' + sug.map(function (s) { return '«' + s + '»'; }).join(' أو ') + '.' : ''));
     } else if (hasFilters()) {
-      setState('مفيش منتجات بالفلتر ده', 'جرّب توسّع الفلتر أو تشيله.');
+      setState('لا توجد منتجات بهذا الفلتر', 'وسّع الفلتر أو أزله.');
     } else {
-      setState('مفيش منتجات متاحة دلوقتي', 'لسه مفيش منتجات اتسحبت. أول ما ترجع هتظهر هنا.');
+      setState('لا توجد منتجات متاحة الآن', 'لم تُحمَّل منتجات بعد.');
     }
   }
 
@@ -1833,10 +1833,10 @@
         var slugs = activeSlugs();
         var counts = 0;
         slugs.forEach(function (s) { var m = catMeta(s); counts += m ? m.count : 0; });
-        setMeta(counts ? arCount(counts, 'منتج واحد', 'منتجين', 'منتجات', 'منتج') +
+        setMeta(counts ? arCount(counts, 'منتج واحد', 'منتجان', 'منتجات', 'منتج') +
           ' · تحديث ' + fmtUpdated(state.index.updated) : '');
       } else if (!state.remote) {
-        var word = arCount(state.items.length, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة');
+        var word = arCount(state.items.length, 'نتيجة واحدة', 'نتيجتان', 'نتائج', 'نتيجة');
         setMeta(state.fb ? '' : (state.items.length ? (state.partial ? word + ' قريبة من «' + state.q + '»' : word) : ''));
       }
       return render(true);
@@ -1930,7 +1930,7 @@
       if (state.page === 'saved' || p.get('saved')) return renderSaved();
       if (state.page === 'search' && !state.q) {
         var sb0 = stateBox();
-        if (sb0) { sb0.hidden = false; setState('دوّر على أي حاجة', 'اكتب اسم المنتج فوق، مثل watch أو شنطة أو mat.'); }
+        if (sb0) { sb0.hidden = false; setState('ابحث عن أي منتج', 'اكتب اسم المنتج في الأعلى، مثل watch أو حقيبة أو mat.'); }
         return Promise.resolve();
       }
       if (!state.cat && !state.q && !state.fType && !state.fPrice && !state.fDisc && state.view !== 'grid') {
@@ -1940,7 +1940,7 @@
     }).catch(function () {
       var sb = stateBox();
       if (sb) sb.hidden = false;
-      setState('مفيش منتجات متاحة دلوقتي', 'ملف البيانات مش موجود لحد دلوقتي. أول ما الخلاصة تشتغل هتلاقي المنتجات هنا.');
+      setState('لا توجد منتجات متاحة الآن', 'لم يُحمَّل ملف البيانات بعد.');
     });
   }
 
