@@ -65,7 +65,7 @@
   </a>
   <a class="tab" href="seen.html" data-tab="seen">
     <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 8v5l3 2M3.6 12a8.4 8.4 0 1 0 2.6-6.1M3 4.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>اللي فتحته</span>
+    <span>المشاهدة</span>
   </a>
 </nav>
 
@@ -87,10 +87,10 @@
   }
   function fail(title, text) {
     box.innerHTML = '<div class="state"><b>' + esc(title) + '</b><p>' + esc(text) +
-      ' <a href="index.html">شوف كل المنتجات</a></p></div>';
+      ' <a href="index.html">عرض كل المنتجات</a></p></div>';
   }
 
-  if (!id) { fail('اللينك مش كامل', 'مفيش رقم منتج في اللينك.'); return; }
+  if (!id) { fail('الرابط غير مكتمل', 'لا يوجد رقم منتج في الرابط.'); return; }
 
   fetch(WORKER + '/product?id=' + encodeURIComponent(id), { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -111,13 +111,11 @@
             (old > price ? '<span class="old">' + money(old) + '</span>' : '') +
             (off ? '<span class="pdp-off">-' + off + '%</span>' : '') +
           '</div>' +
-          '<a class="cta pdp-cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">شوف على علي إكسبريس</a>' +
-          '<p class="pdp-note">السعر بالدولار زي ما هو في علي إكسبريس. السعر النهائي والدفع بيتم على علي إكسبريس، ' +
-          'وإحنا بناخد عمولة من اللينك والسعر ما بيتغيرش بسببها.</p>' +
+          '<a class="cta pdp-cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">اعرض على علي إكسبريس</a>' +
         '</div>' +
       '</div>';
     })
-    .catch(function () { fail('المنتج مش موجود', 'يمكن اتشال من الكتالوج أو اللينك قديم.'); });
+    .catch(function () { fail('المنتج غير موجود', 'قد يكون أُزيل من الكتالوج أو أن الرابط قديم.'); });
 })();
 </script>
 </body>
