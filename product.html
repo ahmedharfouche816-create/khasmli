@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>منتج — عروضك اليومية</title>
+<title>منتج — خصملي</title>
 <meta name="description" content="صورة المنتج وسعره الحقيقي من علي إكسبريس، بالسعر القديم والجديد. الشراء والدفع على علي إكسبريس.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -19,7 +19,7 @@
   <div class="wrap head-row">
     <a class="brand" href="index.html">
       <svg class="mark" viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/><path d="M12 20.5l5 5 11-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>عروضك اليومية</span>
+      <span>خصملي</span>
     </a>
     <a class="icon-btn" href="index.html" aria-label="رجوع للمتجر" title="رجوع">
       <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -41,7 +41,7 @@
 
 <footer class="site-foot">
   <div class="wrap foot-row">
-    <span>عروضك اليومية © 2026</span>
+    <span>خصملي © 2026 · عروضك اليومية</span>
     <span class="foot-links">
       <a href="disclosure.html">الإفصاح</a>
       <a href="index.html">كل المنتجات</a>
@@ -99,7 +99,7 @@
       var price = Number(p.p) || 0;
       var old = Number(p.o) || 0;
       var off = old > price ? Math.round(100 * (old - price) / old) : 0;
-      document.title = String(p.t || '').slice(0, 70) + ' — عروضك اليومية';
+      document.title = String(p.t || '').slice(0, 70) + ' — خصملي';
       box.innerHTML = '<div class="pdp-grid">' +
         '<a class="pdp-media" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">' +
           '<img src="' + esc(p.i) + '" alt="' + esc(p.t) + '" referrerpolicy="no-referrer">' +
