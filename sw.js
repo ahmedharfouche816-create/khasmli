@@ -3,7 +3,7 @@
    أول زيارة، وبعد كده بيخدم من الكاش. البحث وطلبات المنتجات بتروح للوركر وبتقول
    للمستخدم إنها محتاجة نت لما النت يكون واقف. */
 
-var V = 'kh-2026-12-23b';
+var V = 'kh-2026-12-23c';
 var SHELL = V + '-shell';
 var RUNTIME = V + '-runtime';
 var IMGS = 'kh-imgs';
@@ -128,6 +128,22 @@ async function navFetch(req) {
   return home || offlineJSON();
 }
 
+/* بيانات (data/*.json): بتتقرأ من الكاش المحفوظ أول (سواء اللي اتخزن مع التثبيت
+   أو اللي اتجاب بعدين)، والتحديث بيحصل في الخلفية */
+async function dataFetch(req) {
+  var shell = await caches.open(SHELL);
+  var rt = await caches.open(RUNTIME);
+  var hit = await shell.match(req, { ignoreSearch: true });
+  if (!hit) hit = await rt.match(req, { ignoreSearch: true });
+  var net = fetch(req).then(function (res) {
+    if (res && res.ok) rt.put(req, res.clone());
+    return res;
+  }).catch(function () { return null; });
+  if (hit) { net; return hit; }
+  var res = await net;
+  return res || offlineJSON();
+}
+
 /* بيانات (data/*.json): الكاش الأول، والتحديث في الخلفية */
 async function swr(req, name, ignoreSearch) {
   var c = await caches.open(name);
@@ -185,7 +201,7 @@ self.addEventListener('fetch', function (e) {
   if (req.mode === 'navigate') { e.respondWith(navFetch(req)); return; }
 
   if (same) {
-    if (/\/data\/[^/]*\.json$/.test(url.pathname)) { e.respondWith(swr(req, RUNTIME, true)); return; }
+    if (/\/data\/[^/]*\.json$/.test(url.pathname)) { e.respondWith(dataFetch(req)); return; }
     /* الستايل والسكربت: بنخدم من الكاش فورًا وبنجيب الجديد في الخلفية،
        فأي تحديث بيوصل الزيارة اللي بعدها من غير ما نعلّق المستخدم */
     if (/\.(?:css|js)$/.test(url.pathname)) { e.respondWith(swr(req, SHELL, true)); return; }
