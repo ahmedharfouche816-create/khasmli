@@ -866,9 +866,11 @@
     var d = Math.round(discountPercent(p));
     var badge = d >= 5 ? '<span class="badge">-' + d + '%</span>' : '';
     var old = p.o && p.o > p.p ? '<span class="old">' + money(p.o) + '</span>' : '';
+    /* الكارت بيفتح صفحة المنتج عندنا، واللينك الأفليت بقى في آخر صفحة المنتج */
+    var purl = p._id ? productURL(p._id) : (p.u || '#');
     return '' +
       '<article class="card" data-y="' + esc(String(p.y || 0)) + '"' + (p._id ? ' data-id="' + esc(String(p._id)) + '"' : '') + '>' +
-        '<a class="card-media" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener" tabindex="-1" aria-hidden="true">' +
+        '<a class="card-media" href="' + esc(purl) + '" tabindex="-1" aria-hidden="true">' +
           '<img loading="' + ((EAGER || eager) ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
           badge +
         '</a>' +
@@ -876,7 +878,7 @@
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
           (p._id ? cardActions(String(p._id)) : '') +
-          '<a class="cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">عرض في علي إكسبريس</a>' +
+          '<a class="cta" href="' + esc(purl) + '">عرض المنتج</a>' +
         '</div>' +
       '</article>';
   }
