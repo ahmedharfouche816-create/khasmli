@@ -1283,7 +1283,12 @@
     var it = state.byId[String(id)];
     var title = it && it.t ? it.t : 'منتج من عروضك اليومية';
     if (navigator.share) {
-      navigator.share({ title: title, text: title, url: url }).catch(function () {});
+      /* لو الجهاز مش بيعرف يشارك (ديسكتوب غالبًا) أو المشاركة فشلت، ننسخ اللينك
+         ونقول للمستخدم. لو هو اللي قفل الشيت بنفسه، منعملش حاجة */
+      navigator.share({ title: title, text: title, url: url }).catch(function (e) {
+        if (e && e.name === 'AbortError') return;
+        fallbackCopy(url);
+      });
     } else {
       fallbackCopy(url);
     }
