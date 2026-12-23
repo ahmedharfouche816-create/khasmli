@@ -284,6 +284,8 @@ body.rails-mode #state{display:none}
 .pdp-off{background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 9px;font-size:13px;font-weight:700}
 .pdp-cta{display:inline-block;padding:13px 26px;font-size:15px}
 .pdp-note{color:var(--muted);font-size:13px;margin:16px 0 0;max-width:52ch}
+.pdp-note span{display:block}
+.pdp-type{color:var(--muted);font-size:12.5px;margin:0 0 6px}
 
 /* ===== الشريط السفلي: كل ألوانه في متغيرات، تغيير واحد بيقلبه ===== */
 :root{
