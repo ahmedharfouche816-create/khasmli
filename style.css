@@ -304,13 +304,20 @@ body{padding-bottom:calc(var(--bar-h) + env(safe-area-inset-bottom))}
 }
 .tabbar .tab[aria-current="page"]{color:var(--bar-ink-on);font-weight:500}
 .tab-count{
-  position:absolute;top:4px;inset-inline-start:calc(50% + 10px);
-  min-width:16px;height:16px;border-radius:999px;background:var(--accent);color:var(--accent-ink);
-  font-size:10.5px;font-weight:700;display:grid;place-items:center;padding:0 4px;line-height:1;
+  position:absolute;top:3px;inset-inline-start:calc(50% + 7px);
+  min-width:13px;height:13px;padding:0 3px;border-radius:999px;
+  background:var(--accent);color:var(--accent-ink);
+  font-size:9px;font-weight:700;line-height:13px;text-align:center;
+  box-shadow:0 0 0 2px var(--bar-bg);
+  pointer-events:none;
 }
+.tab-count[hidden]{display:none}
+@media(min-width:900px){
+  .tab-count{top:11px;inset-inline-start:8px;margin-inline-start:0}
+}
+
 @media(min-width:900px){
   :root{--bar-h:52px}
   .tabbar{justify-content:center;gap:6px}
   .tabbar .tab{flex:0 1 auto;flex-direction:row;gap:8px;min-height:var(--bar-h);padding:0 18px;font-size:12.5px}
-  .tab-count{position:static;margin-inline-start:4px}
 }
