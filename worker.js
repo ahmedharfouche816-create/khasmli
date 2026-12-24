@@ -307,6 +307,27 @@ async function getFeatured(env, ctx) {
   return data;
 }
 
+/* هل فهرس البحث جاهز؟ البناء بيمشي على دفعات على مدى كام يوم، والوركر
+   بيفتح مسار FTS بس لما العلم يتحط. لو الجدول لسه مش موجود بنرجع false. */
+async function ftsReady(env) {
+  try {
+    const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'fts_ready'").first();
+    return !!(r && String(r.v) === '1');
+  } catch (e) {
+    return false;
+  }
+}
+
+/* الفهرس مجرد فلتر مبدئي: بيقلل الصفوف اللي المسح بيشوفها، وشروط LIKE
+   والترتيب بيفضلوا زي ما هما. trigram مش بيطابق أقل من 3 حروف، فأي استعلام
+   فيه كلمة أقصر من كده بيمشي على المسح العادي. */
+function ftsClause(terms) {
+  const ok = terms.length && terms.every((t) => Array.from(t).length >= 3);
+  if (!ok) return null;
+  const q = terms.map((t) => '"' + String(t).replace(/"/g, '""') + '"').join(' OR ');
+  return { sql: " AND id IN (SELECT CAST(rowid AS TEXT) FROM products_fts WHERE products_fts MATCH ?)", param: q };
+}
+
 async function catalogQuery(env, url) {
   const t0 = Date.now();
   const terms = url.searchParams.getAll('q').map((x) => String(x || '').trim().toLowerCase()).filter(Boolean).slice(0, 8);
@@ -355,6 +376,9 @@ async function catalogQuery(env, url) {
   const anyFrags = terms.map(frag);
   const anyClause = anyFrags.map((f) => f.sql).join(' OR ');
   anyFrags.forEach((f) => innerParams.push(f.param));
+  /* مسار FTS: بيتحط في آخر الـWHERE عشان ترتيب الباراميترز يفضل زي ما هو */
+  const fts = (await ftsReady(env)) ? ftsClause(terms) : null;
+  if (fts) innerParams.push(fts.param);
 
   const mExpr = andTerms.map((t) => 'CASE WHEN ' + frag(t).sql + ' THEN 1 ELSE 0 END').join(' + ');
   const posExpr = 'CASE WHEN instr(' + NORM + ', ?) > 0 THEN instr(' + NORM + ', ?) ELSE 9999 END';
@@ -364,7 +388,7 @@ async function catalogQuery(env, url) {
     ' (CASE WHEN ' + phF.sql + ' THEN 1 ELSE 0 END) AS ph,' +
     ' (' + mExpr + ') AS m,' +
     ' ' + posExpr + ' AS pos' +
-    ' FROM products WHERE ' + (where.length ? where.join(' AND ') + ' AND ' : '') + '(' + anyClause + ')' +
+    ' FROM products WHERE ' + (where.length ? where.join(' AND ') + ' AND ' : '') + '(' + anyClause + ')' + (fts ? fts.sql : '') +
     ') ORDER BY tier DESC, CAST(pos / 25 AS INTEGER) ASC, ' + sort +
     ' LIMIT ' + PAGE_SIZE + ' OFFSET ' + (page * PAGE_SIZE);
 

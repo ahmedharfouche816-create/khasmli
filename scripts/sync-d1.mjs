@@ -64,15 +64,14 @@ function money(v) {
   return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '0';
 }
 
-/* بصمة الصف: بنقارن الحاجات اللي بتفرق في العرض. العنوان والصورة واللينك
-   بنقارن طولهم بس (مش محتوى) عشان القراءة تفضل رخيصة. */
-function sigExisting(r) {
+/* بصمة الصف: بنقارن الحاجات اللي بتفرق في العرض، والعنوان والصورة واللينك
+   بنقارنهم كنص كامل مش بطولهم. الطول كان بيفوّت تعديل بنفس الطول (صورة
+   بتبدل بصورة ليها نفس عدد الحروف، عنوان بيتصلح من غير ما طوله يتغير)،
+   وساعتها الصف القديم بيفضل في D1 غلط. القراءة أغلى شوية (بنقرا النص بدل
+   طوله، حوالي 20 ميجا في المزامنة) والقراءات نفسها مش بتزيد. */
+function sigOf(r) {
   return [money(r.price), money(r.old), String(Math.round(Number(r.disc) || 0)), r.type || '', r.cat || '',
-    String(Number(r.tl) || 0), String(Number(r.il) || 0), String(Number(r.ul) || 0)].join('|');
-}
-function sigNew(r) {
-  return [money(r.price), money(r.old), String(Math.round(Number(r.disc) || 0)), r.type || '', r.cat || '',
-    String(String(r.title || '').length), String(String(r.img || '').length), String(String(r.url || '').length)].join('|');
+    String(r.title || ''), String(r.img || ''), String(r.url || '')].join('|');
 }
 
 async function fetchExisting(c) {
@@ -80,10 +79,10 @@ async function fetchExisting(c) {
   let lastId = '';
   for (;;) {
     const rs = await query(c,
-      'SELECT id, price, old, disc, type, cat, length(title) AS tl, length(img) AS il, length(url) AS ul ' +
+      'SELECT id, price, old, disc, type, cat, title, img, url ' +
       'FROM products WHERE id > ? ORDER BY id LIMIT ' + PAGE, [lastId]);
     const rows = (rs[0] && rs[0].results) || [];
-    for (const r of rows) map.set(r.id, sigExisting(r));
+    for (const r of rows) map.set(r.id, sigOf(r));
     if (rows.length < PAGE) break;
     lastId = rows[rows.length - 1].id;
   }
@@ -130,7 +129,7 @@ export async function syncD1(rows, opts = {}) {
     seen.add(r.id);
     const prev = existing.get(r.id);
     if (prev === undefined) upsertsNew.push(r);
-    else if (prev !== sigNew(r)) upsertsChanged.push(r);
+    else if (prev !== sigOf(r)) upsertsChanged.push(r);
   }
   const stale = [];
   if (rows.length >= MIN_CATALOG) {
