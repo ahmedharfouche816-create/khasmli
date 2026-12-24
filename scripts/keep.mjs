@@ -12,7 +12,9 @@
 
 export const TARGET_KEEP = 30000;   // عدد المنتجات المستهدفة
 export const FLOOR_PER_TYPE = 300;  // أقل عدد بيفضل من كل نوع
-export const MAX_NEW_PER_RUN = 300; // أقصى عدد منتجات جديدة تدخل في المزامنة
+export const MAX_NEW_PER_RUN = 300; // أقصى عدد إحلال في المزامنة الواحدة
+export const MARGIN_DISC = 5;      // لازم الجديد يزيد 5 نقاط خصم على الأقل
+export const MARGIN_SAVE = 0.10;   // أو نفس الخصم وبيوفر 10% أكتر
 export const KEEP_CHUNK = 4000;     // عدد المعرفات في صف meta واحد
 export const MIN_KEEP = 20000;      // أقل من كده نعتبر القائمة تالفة ومش بنستخدمها
 
@@ -63,6 +65,21 @@ export function ruleOf(title) { return classify(title).r; }
 function saveOf(r) {
   const s = Number(r.old) - Number(r.price);
   return Number.isFinite(s) ? s : 0;
+}
+
+/* هل الجديد أحسن من الأضعف بفارق يستاهل الإحلال؟
+   الفارق 5 نقاط خصم: أقل من كده بيبقى تبديل كل يوم على فرق بسيط،
+   وكل تبديل بيكلف كتابة صف + مسح صف + فهرسة، والمستخدم مش شايف فرق.
+   ولو الخصم متساوي، لازم يوفر 10% أكتر عشان يستاهل. */
+export function beatsWeakest(cand, weakest) {
+  const cd = Number(cand.disc) || 0, wd = Number(weakest.disc) || 0;
+  if (cd >= wd + MARGIN_DISC) return true;
+  if (cd === wd) {
+    const cs = (Number(cand.old) || 0) - (Number(cand.price) || 0);
+    const ws = Number(weakest.save) || 0;
+    if (cs >= ws * (1 + MARGIN_SAVE)) return true;
+  }
+  return false;
 }
 
 export function scoreCmp(a, b) {

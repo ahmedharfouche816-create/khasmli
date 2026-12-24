@@ -14,7 +14,7 @@
  * الاختبار اليدوي: node scripts/sync-d1.mjs --check  (بيقرا بس، مفيش كتابة)
  */
 
-import { buildKeep, loadKeep, saveKeep, isBlocked, MAX_NEW_PER_RUN, TARGET_KEEP } from './keep.mjs';
+import { buildKeep, loadKeep, saveKeep, isBlocked, beatsWeakest, MAX_NEW_PER_RUN, TARGET_KEEP } from './keep.mjs';
 
 const DEFAULT_ACC = '2bd5f92ced33c0bc0fd08a4c0501c702';
 const DEFAULT_DB = '3c5b9e43-409c-46f9-b885-5a4ca0b4ab7a';
@@ -23,7 +23,6 @@ const BATCH_STMTS = 200;  // statements في الطلب الواحد
 const IN_CHUNK = 100;     // أقصى عدد ids في DELETE واحد
 const MIN_CATALOG = 1000; // تحت كده بنفترض إن السحب فشل: ممنوع نمسح حاجة
 const PRUNE_CAP = Number(process.env.D1_PRUNE_CAP || 20000); // أقصى عدد صفوف تتقلم في المزامنة الواحدة
-const KEEP_SLACK = 0.05; // مساحة 5% فوق التارجت عشان المنتجات الجديدة تدخل
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -80,17 +79,21 @@ function sigOf(r) {
 
 async function fetchExisting(c) {
   const map = new Map();
+  const meta = new Map();
   let lastId = '';
   for (;;) {
     const rs = await query(c,
       'SELECT id, price, old, disc, type, cat, title, img, url ' +
       'FROM products WHERE id > ? ORDER BY id LIMIT ' + PAGE, [lastId]);
     const rows = (rs[0] && rs[0].results) || [];
-    for (const r of rows) map.set(r.id, sigOf(r));
+    for (const r of rows) {
+      map.set(r.id, sigOf(r));
+      meta.set(r.id, { disc: Number(r.disc) || 0, save: (Number(r.old) || 0) - (Number(r.price) || 0), type: r.type || '' });
+    }
     if (rows.length < PAGE) break;
     lastId = rows[rows.length - 1].id;
   }
-  return map;
+  return { map, meta };
 }
 
 function upsertSql(r, upd) {
@@ -125,7 +128,9 @@ export async function syncD1(rows, opts = {}) {
     : Number(opts.maxWrites);
   const t0 = Date.now();
 
-  const existing = await fetchExisting(c);
+  const ex = await fetchExisting(c);
+  const existing = ex.map;
+  const existingMeta = ex.meta;
   const dq = (sql, params) => query(c, sql, params);
   const seen = new Set();
   for (const r of rows) {
@@ -155,15 +160,35 @@ export async function syncD1(rows, opts = {}) {
     };
   }
   const pruneOn = keep.meta && String(keep.meta.prune_on || '') === '1';
-  const ceiling = Math.round(TARGET_KEEP * (1 + KEEP_SLACK));
 
-  const upsertsNew = [], upsertsChanged = [], intake = [];
+  /* الأضعف في كل نوع من اللي محتفظينه: الإحلال بيحصل عليه بس،
+     فعدد المنتجات بيفضل 30,000 بالظبط ومش بيكبر لوحده. */
+  const weakestByType = new Map();
+  if (pruneOn) {
+    for (const [id, m] of existingMeta) {
+      if (!keep.ids.has(String(id))) continue;
+      const t = m.type || 'أخرى';
+      if (!weakestByType.has(t)) weakestByType.set(t, []);
+      weakestByType.get(t).push({ id: String(id), disc: m.disc, save: m.save });
+    }
+    for (const arr of weakestByType.values()) {
+      arr.sort((a, b) => (a.disc - b.disc) || (a.save - b.save));
+    }
+  }
+
+  const upsertsNew = [], upsertsChanged = [], intake = [], displaced = [];
   for (const r of rows) {
     if (!r || !r.id) continue;
     if (!keep.ids.has(String(r.id))) {
       if (isBlocked(r.title)) continue;
-      if (keep.ids.size + intake.length >= ceiling) continue;
+      if (!pruneOn) continue;
       if (intake.length >= MAX_NEW_PER_RUN) continue;
+      const arr = weakestByType.get(r.type || 'أخرى');
+      if (!arr || !arr.length) continue;
+      const w = arr[0];
+      if (!beatsWeakest(r, w)) continue;
+      arr.shift();
+      displaced.push(w.id);
       intake.push(r);
       continue;
     }
@@ -182,13 +207,14 @@ export async function syncD1(rows, opts = {}) {
   const toDelete = stale.slice(0, deleteBudget);
 
   /* التقليم: بيتشغّل بس لو meta.prune_on = '1'، وبسقف في المرة الواحدة */
-  let pruneTargets = [];
+  const displacedSet = new Set(displaced);
+  let pruneTargets = displaced.slice();
   if (pruneOn && feedOk) {
     const staleSet = new Set(stale);
     const room = Math.min(PRUNE_CAP, Math.max(0, maxWrites - todo.length - toDelete.length));
     for (const id of existing.keys()) {
       if (pruneTargets.length >= room) break;
-      if (keep.ids.has(String(id)) || staleSet.has(id)) continue;
+      if (keep.ids.has(String(id)) || staleSet.has(id) || displacedSet.has(id)) continue;
       pruneTargets.push(id);
     }
   }
@@ -223,8 +249,9 @@ export async function syncD1(rows, opts = {}) {
   let keepUpdated = 0;
   if (!failed) {
     for (const r of intake) keep.ids.add(String(r.id));
+    for (const id of displaced) keep.ids.delete(String(id));
     for (const id of stale) keep.ids.delete(String(id));
-    if (intake.length || stale.length) {
+    if (intake.length || stale.length || displaced.length) {
       const stmts = await saveKeep(dq, keep.ids, Object.assign({}, keep.meta, { updated_at: new Date().toISOString() }));
       const res = await applyBatch(c, stmts);
       keepUpdated = res.ok ? 1 : 0;
