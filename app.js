@@ -676,7 +676,7 @@
     if (sortSel) sortSel.value = state.sort;
   }
 
-  /* أدوات صغيرة فوق صورة المنتج: حفظ ونسخ الرابط */
+  /* أدوات صغيرة تحت اسم المنتج */
   function cardSave(pid) {
     var on = isSaved(pid);
     var lbl = on ? 'محفوظ' : 'حفظ في المحفوظات';
@@ -706,9 +706,9 @@
           '<img loading="' + ((EAGER || eager) ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
           badge +
         '</a>' +
-        (p._id ? cardSave(String(p._id)) + cardCopy(String(p._id)) : '') +
         '<div class="card-body">' +
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
+          (p._id ? '<div class="card-tools">' + cardSave(String(p._id)) + cardCopy(String(p._id)) + '</div>' : '') +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
           '<a class="cta" href="' + esc(purl) + '">عرض المنتج</a>' +
         '</div>' +
