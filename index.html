@@ -32,7 +32,7 @@
 
     <form class="search" id="search-form" role="search" autocomplete="off" action="search.html">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.2-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="q" type="search" placeholder="ابحث عن منتج… كوب، قميص، حقيبة" aria-label="ابحث عن منتج">
+      <input id="q" type="search" placeholder="ابحث عن منتج" aria-label="ابحث عن منتج">
       <button type="submit" class="go">بحث</button>
     </form>
 
@@ -48,6 +48,8 @@
   <section class="hero" id="hero">
     <h1>منتجات مختارة بخصومات حقيقية</h1>
   </section>
+
+  <nav class="cats" id="cats" aria-label="الأقسام" hidden></nav>
 
 
   <div class="bar-row">
@@ -98,22 +100,22 @@
 
   <div class="more-wrap"><button class="more" id="more" type="button" hidden>عرض المزيد</button></div>
 
-  <p class="note">الأسعار بالدولار الأمريكي كما تظهر على علي إكسبريس، والدفع بالجنيه المصري عند الشراء.</p>
 </main>
 
   <div class="rails" id="rails" hidden></div>
 
 <footer class="site-foot">
-  <div class="wrap foot-row">
-    <span>خصملي © 2026 · عروضك اليومية</span>
-    <span class="foot-links">
-      <a href="/disclosure">الإفصاح</a>
-      <a href="/articles">مقالات</a>
-      <a href="/about">عن الموقع</a>
-    </span>
-  </div>
-  <div class="wrap foot-note" id="about">
-    خصملي لا يبيع ولا يشحن. موقع مستقل لعرض أقوى خصومات علي إكسبريس، والدفع والشحن بالكامل عبر علي إكسبريس. التفاصيل في <a href="/disclosure">الشروط والأحكام</a>.
+  <div class="wrap foot-inner">
+    <div class="foot-top">
+      <span class="foot-brand">خصملي © 2026</span>
+      <nav class="foot-links" aria-label="روابط الموقع">
+        <a href="/disclosure">الإفصاح</a>
+        <a href="/articles">أسئلة وأجوبة</a>
+        <a href="/about">عن الموقع</a>
+      </nav>
+    </div>
+    <p class="foot-note">خصملي لا يبيع ولا يشحن. موقع مستقل لعرض أقوى خصومات علي إكسبريس، والدفع والشحن بالكامل عبر علي إكسبريس. التفاصيل في <a href="/disclosure">الشروط والأحكام</a>.</p>
+    <p class="foot-fine">الأسعار بالدولار الأمريكي كما تظهر على علي إكسبريس، والدفع بالجنيه المصري عند الشراء.</p>
   </div>
 </footer>
 

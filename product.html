@@ -53,12 +53,17 @@
 </main>
 
 <footer class="site-foot">
-  <div class="wrap foot-row">
-    <span>خصملي © 2026 · عروضك اليومية</span>
-    <span class="foot-links">
-      <a href="/disclosure">الإفصاح</a>
-      <a href="/">كل المنتجات</a>
-    </span>
+  <div class="wrap foot-inner">
+    <div class="foot-top">
+      <span class="foot-brand">خصملي © 2026</span>
+      <nav class="foot-links" aria-label="روابط الموقع">
+        <a href="/disclosure">الإفصاح</a>
+        <a href="/articles">أسئلة وأجوبة</a>
+        <a href="/about">عن الموقع</a>
+      </nav>
+    </div>
+    <p class="foot-note">خصملي لا يبيع ولا يشحن. موقع مستقل لعرض أقوى خصومات علي إكسبريس، والدفع والشحن بالكامل عبر علي إكسبريس. التفاصيل في <a href="/disclosure">الشروط والأحكام</a>.</p>
+    <p class="foot-fine">الأسعار بالدولار الأمريكي كما تظهر على علي إكسبريس، والدفع بالجنيه المصري عند الشراء.</p>
   </div>
 </footer>
 
@@ -171,23 +176,24 @@
         '</a>' +
         '<div class="pdp-info">' +
           (p.ty ? '<div class="pdp-type">' + esc(p.ty) + '</div>' : '') +
-          '<h1>' + esc(p.t) + '</h1>' +
+          '<h1 class="pdp-title">' + esc(p.t) + '</h1>' +
           '<div class="pdp-price">' +
             '<span class="price">' + money(price) + '</span>' +
             (old > price ? '<span class="old">' + money(old) + '</span>' : '') +
             (off ? '<span class="pdp-off">-' + off + '%</span>' : '') +
           '</div>' +
           '<a class="cta pdp-cta" href="' + esc(p.u) + '" target="_blank" rel="nofollow sponsored noopener">عرض في علي إكسبريس</a>' +
-          '<div class="card-actions pdp-actions">' +
-            '<button class="act act-save" type="button" id="pdp-save" aria-pressed="' + (saved ? 'true' : 'false') + '"' +
+          '<div class="pdp-tools">' +
+            '<button class="tool act-save" type="button" id="pdp-save" aria-pressed="' + (saved ? 'true' : 'false') + '"' +
               ' aria-label="' + saveLbl + '" title="' + saveLbl + '">' +
-              '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+              '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+              '<span id="pdp-save-txt">' + (saved ? 'محفوظ' : 'حفظ') + '</span>' +
             '</button>' +
-            '<button class="act" type="button" id="pdp-copy" aria-label="نسخ الرابط" title="نسخ الرابط">' +
-              '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+            '<button class="tool" type="button" id="pdp-copy" aria-label="نسخ الرابط" title="نسخ الرابط">' +
+              '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+              '<span>نسخ الرابط</span>' +
             '</button>' +
           '</div>' +
-          '<p class="callout">خصملي لا يبيع ولا يشحن. موقع مستقل لعرض أقوى خصومات علي إكسبريس، والدفع والشحن بالكامل عبر علي إكسبريس. التفاصيل في <a href="/disclosure">الشروط والأحكام</a>.</p>' +
         '</div>' +
       '</div>';
       try { performance.mark('pdp-rendered'); } catch (e) {}
@@ -202,6 +208,8 @@
         saveBtn.setAttribute('aria-pressed', nowOn ? 'true' : 'false');
         saveBtn.setAttribute('aria-label', lbl);
         saveBtn.setAttribute('title', lbl);
+        var txt = document.getElementById('pdp-save-txt');
+        if (txt) txt.textContent = nowOn ? 'محفوظ' : 'حفظ';
         badge();
       });
       document.getElementById('pdp-copy').addEventListener('click', copyUrl);

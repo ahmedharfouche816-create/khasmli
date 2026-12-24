@@ -676,22 +676,14 @@
     if (sortSel) sortSel.value = state.sort;
   }
 
-  /* أزرار أيقونات في صف واحد على كل كارت: حفظ، نسخ الرابط، مشاركة */
-  function cardActions(pid) {
+  /* قلب الحفظ فوق صورة المنتج، وباقي الأدوات (نسخ/مشاركة) في صفحة المنتج */
+  function cardSave(pid) {
     var on = isSaved(pid);
-    var saveLbl = on ? 'محفوظ' : 'حفظ في المحفوظات';
-    return '<div class="card-actions">' +
-      '<button class="act act-save" type="button" data-save="' + esc(pid) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
-        ' aria-label="' + saveLbl + '" title="' + saveLbl + '">' +
-        '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
-      '</button>' +
-      '<button class="act" type="button" data-copy="' + esc(pid) + '" aria-label="نسخ الرابط" title="نسخ الرابط">' +
-        '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
-      '</button>' +
-      '<button class="act" type="button" data-share="' + esc(pid) + '" aria-label="مشاركة" title="مشاركة">' +
-        '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-      '</button>' +
-    '</div>';
+    var lbl = on ? 'محفوظ' : 'حفظ في المحفوظات';
+    return '<button class="card-save" type="button" data-save="' + esc(pid) + '"' +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + lbl + '" title="' + lbl + '">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+      '</button>';
   }
 
   function cardHTML(p, eager) {
@@ -707,10 +699,10 @@
           '<img loading="' + ((EAGER || eager) ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
           badge +
         '</a>' +
+        (p._id ? cardSave(String(p._id)) : '') +
         '<div class="card-body">' +
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
-          (p._id ? cardActions(String(p._id)) : '') +
           '<a class="cta" href="' + esc(purl) + '">عرض المنتج</a>' +
         '</div>' +
       '</article>';
@@ -925,14 +917,28 @@
   var RAILS = [
     { id: 'deals', title: 'عروض اليوم', all: 'index.html?view=grid', sec: 'kind=deals' },
     { id: 'deep', title: 'خصم 70% وأكثر', all: 'index.html?view=grid&disc=70', path: '/browse?sort=disc', start: 5, more: true, keep: function (it) { var d = Math.round(discountPercent(it)); return d >= 70 && d <= 85; } },
-    { id: 'save', title: 'أكبر انخفاض في السعر', all: 'index.html?view=grid&sort=save', sec: 'kind=save' },
-    { id: 'apparel', title: 'الأزياء', all: 'index.html?cat=apparel', sec: 'kind=cat&cat=apparel', cat: 'apparel' },
-    { id: 'home', title: 'المنزل والحديقة', all: 'index.html?cat=home', sec: 'kind=cat&cat=home', cat: 'home' },
-    { id: 'sports', title: 'الرياضة', all: 'index.html?cat=sports', sec: 'kind=cat&cat=sports', cat: 'sports' },
-    { id: 'electronics', title: 'الإلكترونيات', all: 'index.html?cat=electronics', sec: 'kind=cat&cat=electronics', cat: 'electronics' },
-    { id: 'beauty', title: 'الجمال والعناية', all: 'index.html?cat=beauty', sec: 'kind=cat&cat=beauty', cat: 'beauty' }
+    { id: 'save', title: 'أكبر انخفاض في السعر', all: 'index.html?view=grid&sort=save', sec: 'kind=save' }
+  ];
+  /* الأقسام بقت شرائح تحت العنوان بدل خمسة أرتال منفصلة: الصفحة أقصر وأوضح */
+  var CATS = [
+    { id: 'electronics', name: 'الإلكترونيات' },
+    { id: 'apparel', name: 'الأزياء' },
+    { id: 'home', name: 'المنزل والحديقة' },
+    { id: 'beauty', name: 'الجمال والعناية' },
+    { id: 'sports', name: 'الرياضة' }
   ];
   var RAIL_N = 12;
+
+  function renderCats() {
+    var box = document.getElementById('cats');
+    if (!box) return;
+    var html = '<a class="cat-chip" href="index.html?view=grid">كل المنتجات</a>';
+    for (var i = 0; i < CATS.length; i++) {
+      html += '<a class="cat-chip" href="index.html?cat=' + esc(CATS[i].id) + '">' + esc(CATS[i].name) + '</a>';
+    }
+    box.innerHTML = html;
+    box.hidden = false;
+  }
 
   function railShell(r) {
     var sk = '';
@@ -1201,6 +1207,7 @@
     var box = document.getElementById('rails');
     if (!box) return Promise.resolve();
     document.body.classList.add('rails-mode');
+    renderCats();
     box.hidden = false;
     var html = '';
     for (var i = 0; i < RAILS.length; i++) html += railShell(RAILS[i]);
@@ -1249,7 +1256,9 @@
 
     return instant.then(function () {
       /* 4 نداءات بالتوازي كحد أقصى، والباقي بعده */
-      var groups = [[0, 1, 2, 3], [4, 5, 6, 7]];
+      var queue = RAILS.map(function (_, i) { return i; });
+      var groups = [];
+      while (queue.length) groups.push(queue.splice(0, 4));
       return groups.reduce(function (p, g) {
         return p.then(function () {
           return Promise.all(g.map(function (i) { return one(RAILS[i], i); }));
@@ -1523,7 +1532,7 @@
     if (grid && sb.parentNode && sb.nextElementSibling !== grid) sb.parentNode.insertBefore(sb, grid);
     sb.hidden = false;
     setState(title || 'محتاج إنترنت',
-      'النت واقف دلوقتي. الصفحات اللي زرتها والمحفوظات والمشاهدة شغالين، والبحث بيرجع أول ما النت يرجع.');
+      'النت واقف دلوقتي. المحفوظات والمشاهدة شغالين من غير نت.');
     updateMore();
   }
 
@@ -1702,7 +1711,7 @@
       if (state.page === 'saved' || p.get('saved')) return renderSaved();
       if (state.page === 'search' && !state.q) {
         var sb0 = stateBox();
-        if (sb0) { sb0.hidden = false; setState('ابحث عن أي منتج', 'اكتب اسم المنتج في الأعلى، مثل watch أو حقيبة أو mat.'); }
+        if (sb0) { sb0.hidden = false; setState('ابحث عن أي منتج', 'اكتب اسم المنتج في شريط البحث بالأعلى.'); }
         return Promise.resolve();
       }
       if (!state.cat && !state.q && !state.fType && !state.fPrice && !state.fDisc && state.view !== 'grid') {
@@ -1713,7 +1722,7 @@
       if (isOffline()) { showOfflineState('محتاج نت أول مرة'); return; }
       var sb = stateBox();
       if (sb) sb.hidden = false;
-      setState('لا توجد منتجات متاحة الآن', 'لم يُحمَّل ملف البيانات بعد.');
+      setState('لا توجد منتجات متاحة الآن', 'حدّث الصفحة وحاول مرة أخرى.');
     });
   }
 

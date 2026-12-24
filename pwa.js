@@ -116,9 +116,7 @@
       '<span class="install-ico" aria-hidden="true">' + MARK + '</span>' +
       '<div class="install-txt">' +
         '<b>ثبّت خصملي على موبايلك</b>' +
-        '<span>' + (ios
-          ? 'من زر المشاركة في سفاري اختار «إضافة إلى الشاشة الرئيسية».'
-          : 'يفتح أسرع، ويفضل شغال من غير نت.') + '</span>' +
+        (ios ? '<span>من زر المشاركة في سفاري اختار «إضافة إلى الشاشة الرئيسية».</span>' : '') +
       '</div>' +
       '<button class="install-go" type="button">' + (ios ? 'تمام' : 'تثبيت') + '</button>' +
       '<button class="install-x" type="button" aria-label="إغلاق">' +
