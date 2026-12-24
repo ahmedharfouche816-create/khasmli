@@ -14,12 +14,16 @@
  * الاختبار اليدوي: node scripts/sync-d1.mjs --check  (بيقرا بس، مفيش كتابة)
  */
 
+import { buildKeep, loadKeep, saveKeep, isBlocked, MAX_NEW_PER_RUN, TARGET_KEEP } from './keep.mjs';
+
 const DEFAULT_ACC = '2bd5f92ced33c0bc0fd08a4c0501c702';
 const DEFAULT_DB = '3c5b9e43-409c-46f9-b885-5a4ca0b4ab7a';
 const PAGE = 5000;        // صفوف في كل قراءة
 const BATCH_STMTS = 200;  // statements في الطلب الواحد
 const IN_CHUNK = 100;     // أقصى عدد ids في DELETE واحد
 const MIN_CATALOG = 1000; // تحت كده بنفترض إن السحب فشل: ممنوع نمسح حاجة
+const PRUNE_CAP = Number(process.env.D1_PRUNE_CAP || 20000); // أقصى عدد صفوف تتقلم في المزامنة الواحدة
+const KEEP_SLACK = 0.05; // مساحة 5% فوق التارجت عشان المنتجات الجديدة تدخل
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -122,24 +126,72 @@ export async function syncD1(rows, opts = {}) {
   const t0 = Date.now();
 
   const existing = await fetchExisting(c);
-  const upsertsNew = [], upsertsChanged = [];
+  const dq = (sql, params) => query(c, sql, params);
   const seen = new Set();
   for (const r of rows) {
     if (!r || !r.id || seen.has(r.id)) continue;
     seen.add(r.id);
+  }
+
+  /* ---------- قائمة الإبقاء ---------- */
+  let keep = await loadKeep(dq);
+  const feedOk = rows.length >= MIN_CATALOG;
+  if (keep.ids.size === 0) {
+    if (!feedOk) {
+      return { skipped: 'الخلاصة صغيرة والقائمة مش موجودة — مفيش كتابة' };
+    }
+    const built = buildKeep(rows);
+    if (built.total < 20000) {
+      return { skipped: 'قائمة الإبقاء صغيرة (' + built.total + ') — مش هنسجلها', feed: built.feed };
+    }
+    const stmts = await saveKeep(dq, built.ids, {
+      target: TARGET_KEEP, built_at: new Date().toISOString(), feed: built.feed, blocked: built.blocked, per_type: built.perType
+    });
+    const res = await applyBatch(c, stmts);
+    return {
+      keep_built: built.total, blocked: built.blocked, feed: built.feed,
+      keep_rows_written: res.ok, failed: res.failed, ms: Date.now() - t0,
+      note: 'اتبنت قائمة الإبقاء — مفيش أي مسح في اللفة دي'
+    };
+  }
+  const pruneOn = keep.meta && String(keep.meta.prune_on || '') === '1';
+  const ceiling = Math.round(TARGET_KEEP * (1 + KEEP_SLACK));
+
+  const upsertsNew = [], upsertsChanged = [], intake = [];
+  for (const r of rows) {
+    if (!r || !r.id) continue;
+    if (!keep.ids.has(String(r.id))) {
+      if (isBlocked(r.title)) continue;
+      if (keep.ids.size + intake.length >= ceiling) continue;
+      if (intake.length >= MAX_NEW_PER_RUN) continue;
+      intake.push(r);
+      continue;
+    }
     const prev = existing.get(r.id);
     if (prev === undefined) upsertsNew.push(r);
     else if (prev !== sigOf(r)) upsertsChanged.push(r);
   }
   const stale = [];
-  if (rows.length >= MIN_CATALOG) {
+  if (feedOk) {
     for (const id of existing.keys()) if (!seen.has(id)) stale.push(id);
   }
 
-  const plan = upsertsNew.concat(upsertsChanged);
+  const plan = upsertsNew.concat(upsertsChanged, intake);
   const todo = plan.slice(0, maxWrites);
   const deleteBudget = Math.max(0, maxWrites - todo.length);
   const toDelete = stale.slice(0, deleteBudget);
+
+  /* التقليم: بيتشغّل بس لو meta.prune_on = '1'، وبسقف في المرة الواحدة */
+  let pruneTargets = [];
+  if (pruneOn && feedOk) {
+    const staleSet = new Set(stale);
+    const room = Math.min(PRUNE_CAP, Math.max(0, maxWrites - todo.length - toDelete.length));
+    for (const id of existing.keys()) {
+      if (pruneTargets.length >= room) break;
+      if (keep.ids.has(String(id)) || staleSet.has(id)) continue;
+      pruneTargets.push(id);
+    }
+  }
 
   let written = 0, failed = null;
   for (let i = 0; i < todo.length; i += BATCH_STMTS) {
@@ -156,9 +208,37 @@ export async function syncD1(rows, opts = {}) {
       if (res.failed) { failed = res.failed; break; }
     }
   }
+  let pruned = 0;
+  if (!failed) {
+    for (let i = 0; i < pruneTargets.length; i += IN_CHUNK) {
+      const chunk = pruneTargets.slice(i, i + IN_CHUNK);
+      const res = await applyBatch(c, ['DELETE FROM products WHERE id IN (' + chunk.map(q).join(',') + ')']);
+      pruned += res.ok ? chunk.length : 0;
+      written += res.ok ? chunk.length : 0;
+      if (res.failed) { failed = res.failed; break; }
+    }
+  }
+
+  /* تحديث القائمة: اللي دخل جديد يتضاف، واللي خرج من الخلاصة يتشال */
+  let keepUpdated = 0;
+  if (!failed) {
+    for (const r of intake) keep.ids.add(String(r.id));
+    for (const id of stale) keep.ids.delete(String(id));
+    if (intake.length || stale.length) {
+      const stmts = await saveKeep(dq, keep.ids, Object.assign({}, keep.meta, { updated_at: new Date().toISOString() }));
+      const res = await applyBatch(c, stmts);
+      keepUpdated = res.ok ? 1 : 0;
+    }
+  }
 
   return {
     d1_before: existing.size,
+    keep_total: keep.ids.size,
+    prune_on: pruneOn,
+    intake: intake.length,
+    prune_candidates: pruneTargets.length,
+    pruned,
+    keep_saved: keepUpdated,
     catalog: rows.length,
     new: upsertsNew.length,
     changed: upsertsChanged.length,
