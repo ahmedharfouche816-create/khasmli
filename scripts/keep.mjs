@@ -12,6 +12,10 @@
 
 export const TARGET_KEEP = 30000;   // عدد المنتجات المستهدفة
 export const FLOOR_PER_TYPE = 300;  // أقل عدد بيفضل من كل نوع
+/* حد أدنى أعلى للأساسيات: الإلكترونيات والملابس والأحذية والمنزل.
+   من غيرها الإلكترونيات كانت بتاخد 38% بس من اللي عندها. */
+export const CLOTH_TYPES = ['أخرى','توب','فيست/تانك','قميص/بلوزة','بنطلون','فستان','جاكيت/هودي','تيشيرت','جوارب/تحتية','لبس رياضي','قبعة/طرحة'];
+export const GROUP_FLOORS = { electronics: 800, clothing: 700, shoes: 2000, home: 600 };
 export const MAX_NEW_PER_RUN = 300; // أقصى عدد إحلال في المزامنة الواحدة
 export const MARGIN_DISC = 5;      // لازم الجديد يزيد 5 نقاط خصم على الأقل
 export const MARGIN_SAVE = 0.10;   // أو نفس الخصم وبيوفر 10% أكتر
@@ -98,6 +102,14 @@ export function scoreCmp(a, b) {
 export function buildKeep(rows, opts = {}) {
   const target = opts.target || TARGET_KEEP;
   const floorN = opts.floor || FLOOR_PER_TYPE;
+  const groupFloors = opts.groupFloors || GROUP_FLOORS;
+  const floorOf = (type, cat) => {
+    if (type === 'حذاء') return groupFloors.shoes || floorN;
+    if (CLOTH_TYPES.includes(type)) return groupFloors.clothing || floorN;
+    if (cat === 'electronics') return groupFloors.electronics || floorN;
+    if (cat === 'home') return groupFloors.home || floorN;
+    return floorN;
+  };
   const byType = new Map();
   let blocked = 0;
   const seen = new Set();
@@ -106,49 +118,49 @@ export function buildKeep(rows, opts = {}) {
     seen.add(r.id);
     if (isBlocked(r.title)) { blocked++; continue; }
     const k = r.type || 'أخرى';
-    if (!byType.has(k)) byType.set(k, []);
-    byType.get(k).push(r);
+    if (!byType.has(k)) byType.set(k, { rows: [], cat: r.cat || '' });
+    byType.get(k).rows.push(r);
   }
   const types = [...byType.keys()];
-  for (const k of types) byType.get(k).sort(scoreCmp);
+  for (const k of types) byType.get(k).rows.sort(scoreCmp);
 
   const base = new Map();
   let floorTotal = 0;
   for (const k of types) {
-    const n = Math.min(byType.get(k).length, floorN);
+    const n = Math.min(byType.get(k).rows.length, floorOf(k, byType.get(k).cat));
     base.set(k, n);
     floorTotal += n;
   }
-  const pool = types.reduce((s, k) => s + byType.get(k).length, 0);
+  const pool = types.reduce((s, k) => s + byType.get(k).rows.length, 0);
   const extraPool = pool - floorTotal;
   const budget = Math.max(0, target - floorTotal);
   const quota = new Map();
   for (const k of types) {
-    const extra = extraPool > 0 ? (byType.get(k).length - base.get(k)) * (budget / extraPool) : 0;
-    quota.set(k, Math.min(byType.get(k).length, Math.round(base.get(k) + extra)));
+    const extra = extraPool > 0 ? (byType.get(k).rows.length - base.get(k)) * (budget / extraPool) : 0;
+    quota.set(k, Math.min(byType.get(k).rows.length, Math.round(base.get(k) + extra)));
   }
   // تصحيح فرق التقريب على أكبر الأنواع
   let total = types.reduce((s, k) => s + quota.get(k), 0);
-  const sorted = [...types].sort((a, b) => byType.get(b).length - byType.get(a).length);
+  const sorted = [...types].sort((a, b) => byType.get(b).rows.length - byType.get(a).rows.length);
   let i = 0;
   while (total > target && i < sorted.length) {
     const k = sorted[i % sorted.length];
-    const min = Math.min(base.get(k), byType.get(k).length);
+    const min = Math.min(base.get(k), byType.get(k).rows.length);
     if (quota.get(k) > min) { quota.set(k, quota.get(k) - 1); total--; }
     i++;
   }
   i = 0;
   while (total < target && i < sorted.length) {
     const k = sorted[i % sorted.length];
-    if (quota.get(k) < byType.get(k).length) { quota.set(k, quota.get(k) + 1); total++; }
+    if (quota.get(k) < byType.get(k).rows.length) { quota.set(k, quota.get(k) + 1); total++; }
     i++;
   }
 
   const ids = [];
   const perType = {};
   for (const k of types) {
-    const keep = byType.get(k).slice(0, quota.get(k));
-    perType[k] = { have: byType.get(k).length, keep: keep.length };
+    const keep = byType.get(k).rows.slice(0, quota.get(k));
+    perType[k] = { have: byType.get(k).rows.length, keep: keep.length, floor: base.get(k) };
     for (const r of keep) ids.push(String(r.id));
   }
   return { ids, perType, total: ids.length, blocked, feed: seen.size };
