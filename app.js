@@ -922,9 +922,9 @@
      كل قسم بياخد 12 منتج من /section على الوركر (مكاش هناك 6 ساعات)،
      وأول قسم بيرسم فورًا من الطقم الجاهز top.json قبل أي نداء. */
   var RAILS = [
-    { id: 'deals', title: 'عروض اليوم', all: 'index.html?view=grid', sec: 'kind=deals' },
-    { id: 'deep', title: 'خصم 70% وأكثر', all: 'index.html?view=grid&disc=70', path: '/browse?sort=disc', start: 5, more: true, keep: function (it) { var d = Math.round(discountPercent(it)); return d >= 70 && d <= 85; } },
-    { id: 'save', title: 'أكبر انخفاض في السعر', all: 'index.html?view=grid&sort=save', sec: 'kind=save' }
+    { id: 'deals', title: 'عروض اليوم', all: '/?view=grid', sec: 'kind=deals' },
+    { id: 'deep', title: 'خصم 70% وأكثر', all: '/?view=grid&disc=70', path: '/browse?sort=disc', start: 5, more: true, keep: function (it) { var d = Math.round(discountPercent(it)); return d >= 70 && d <= 85; } },
+    { id: 'save', title: 'أكبر انخفاض في السعر', all: '/?view=grid&sort=save', sec: 'kind=save' }
   ];
   /* الأقسام بقت شرائح تحت العنوان بدل خمسة أرتال منفصلة: الصفحة أقصر وأوضح */
   var CATS = [
@@ -939,9 +939,9 @@
   function renderCats() {
     var box = document.getElementById('cats');
     if (!box) return;
-    var html = '<a class="cat-chip" href="index.html?view=grid">كل المنتجات</a>';
+    var html = '<a class="cat-chip" href="/?view=grid">كل المنتجات</a>';
     for (var i = 0; i < CATS.length; i++) {
-      html += '<a class="cat-chip" href="index.html?cat=' + esc(CATS[i].id) + '">' + esc(CATS[i].name) + '</a>';
+      html += '<a class="cat-chip" href="/?cat=' + esc(CATS[i].id) + '">' + esc(CATS[i].name) + '</a>';
     }
     box.innerHTML = html;
     box.hidden = false;
@@ -1582,7 +1582,7 @@
     Object.keys(over || {}).forEach(function (k) { p[k] = over[k]; });
     var parts = [];
     Object.keys(p).forEach(function (k) { if (p[k]) parts.push(k + '=' + encodeURIComponent(p[k])); });
-    return 'index.html' + (parts.length ? '?' + parts.join('&') : '');
+    return '/' + (parts.length ? '?' + parts.join('&') : '');
   }
   function syncURL() {
     try { history.replaceState(null, '', linkWith({})); } catch (e) {}
@@ -1653,7 +1653,7 @@
     var legacy = document.body.getAttribute('data-category');
     if (legacy) {
       var map = { beauty: 'beauty', home: 'home', phones: 'electronics', sports: 'sports', watches: 'watches', kids: 'apparel', tools: 'home', car: 'electronics' };
-      location.replace('index.html' + (map[legacy] ? '?cat=' + map[legacy] : ''));
+      location.replace('/' + (map[legacy] ? '?cat=' + map[legacy] : ''));
       return;
     }
     if (!document.getElementById('grid')) return;
