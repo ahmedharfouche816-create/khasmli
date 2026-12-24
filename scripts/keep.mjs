@@ -15,7 +15,7 @@ export const FLOOR_PER_TYPE = 300;  // أقل عدد بيفضل من كل نوع
 /* حد أدنى أعلى للأساسيات: الإلكترونيات والملابس والأحذية والمنزل.
    من غيرها الإلكترونيات كانت بتاخد 38% بس من اللي عندها. */
 export const CLOTH_TYPES = ['أخرى','توب','فيست/تانك','قميص/بلوزة','بنطلون','فستان','جاكيت/هودي','تيشيرت','جوارب/تحتية','لبس رياضي','قبعة/طرحة'];
-export const GROUP_FLOORS = { electronics: 800, clothing: 700, shoes: 2000, home: 600 };
+export const GROUP_FLOORS = { electronics: 800, clothing: 700, shoes: 3000, home: 600 };
 export const MAX_NEW_PER_RUN = 300; // أقصى عدد إحلال في المزامنة الواحدة
 export const MARGIN_DISC = 5;      // لازم الجديد يزيد 5 نقاط خصم على الأقل
 export const MARGIN_SAVE = 0.10;   // أو نفس الخصم وبيوفر 10% أكتر
