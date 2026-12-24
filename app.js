@@ -676,13 +676,20 @@
     if (sortSel) sortSel.value = state.sort;
   }
 
-  /* قلب الحفظ فوق صورة المنتج، وباقي الأدوات (نسخ/مشاركة) في صفحة المنتج */
+  /* أدوات صغيرة فوق صورة المنتج: حفظ ونسخ الرابط */
   function cardSave(pid) {
     var on = isSaved(pid);
     var lbl = on ? 'محفوظ' : 'حفظ في المحفوظات';
     return '<button class="card-save" type="button" data-save="' + esc(pid) + '"' +
       ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + lbl + '" title="' + lbl + '">' +
       '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+      '</button>';
+  }
+
+  function cardCopy(pid) {
+    return '<button class="card-copy" type="button" data-copy="' + esc(pid) + '"' +
+      ' aria-label="نسخ رابط المنتج" title="نسخ الرابط">' +
+      '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7L13 17.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
       '</button>';
   }
 
@@ -699,7 +706,7 @@
           '<img loading="' + ((EAGER || eager) ? 'eager' : 'lazy') + '" decoding="async" src="' + esc(p.i) + '" alt="" referrerpolicy="no-referrer">' +
           badge +
         '</a>' +
-        (p._id ? cardSave(String(p._id)) : '') +
+        (p._id ? cardSave(String(p._id)) + cardCopy(String(p._id)) : '') +
         '<div class="card-body">' +
           '<h3 class="card-title">' + esc(p.t) + '</h3>' +
           '<div class="price-row"><span class="price">' + price + '</span>' + old + '</div>' +
