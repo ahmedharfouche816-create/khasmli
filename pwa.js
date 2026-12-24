@@ -5,8 +5,6 @@
 
   var root = document.documentElement;
   var THEME_KEY = 'theme';
-  var INSTALL_KEY = 'kh:install:at';
-  var INSTALL_DAYS = 7;
   var MARK = '<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">' +
     '<defs><clipPath id="khpi"><path d="M3.4 2.6h10.9a2.6 2.6 0 0 1 1.84.76l13.5 13.5a2.6 2.6 0 0 1 0 3.68l-8.2 8.2a2.6 2.6 0 0 1-3.68 0L4.26 15.24A2.6 2.6 0 0 1 3.5 13.4V4.4A1.8 1.8 0 0 1 5.3 2.6z"/></clipPath></defs>' +
     '<g clip-path="url(#khpi)"><rect width="32" height="32" fill="#15b9c5"/>' +
@@ -95,16 +93,6 @@
   var deferred = null;
   var bar = null;
 
-  function dismissedRecently() {
-    try {
-      var v = Number(localStorage.getItem(INSTALL_KEY) || 0);
-      return v > 0 && (Date.now() - v) < INSTALL_DAYS * 86400000;
-    } catch (e) { return false; }
-  }
-  function markDismissed() {
-    try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch (e) {}
-  }
-
   function buildBar(ios) {
     if (bar) return bar;
     bar = document.createElement('div');
@@ -124,28 +112,24 @@
       '</button>';
 
     var x = bar.querySelector('.install-x');
-    x.addEventListener('click', function () { markDismissed(); hideBar(); });
+    x.addEventListener('click', hideBar);
 
     var go = bar.querySelector('.install-go');
     go.addEventListener('click', function () {
-      if (ios || !deferred) { markDismissed(); hideBar(); return; }
+      if (ios || !deferred) { hideBar(); return; }
       var p = deferred;
       deferred = null;
       hideBar();
-      try {
-        p.prompt();
-        p.userChoice.then(function (c) {
-          if (c && c.outcome === 'dismissed') markDismissed();
-        }).catch(function () {});
-      } catch (e) { markDismissed(); }
+      try { p.prompt(); p.userChoice.catch(function () {}); } catch (e) {}
     });
 
     notices().appendChild(bar);
     return bar;
   }
 
+  /* الشريط بيظهر في كل زيارة والموقع مش مثبت، حتى لو اتقفل قبل كده */
   function showBar(ios) {
-    if (standalone || dismissedRecently()) return;
+    if (standalone) return;
     /* لو مفيش نت، شريط «مفيش نت» أهم دلوقتي — التثبيت بيستنى لما النت يرجع */
     if (!ios && navigator.onLine === false) return;
     var b = buildBar(ios);
@@ -170,7 +154,6 @@
   });
 
   window.addEventListener('appinstalled', function () {
-    markDismissed();
     hideBar();
     toast('تم تثبيت خصملي');
   });
@@ -218,6 +201,55 @@
   window.KH = window.KH || {};
   window.KH.isOffline = function () { return navigator.onLine === false; };
   window.KH.toast = toast;
+
+  /* ---------- الشروط والأحكام: بتظهر مرة واحدة، أول زيارة بس ---------- */
+  var TERMS_KEY = 'kh:terms:ok';
+  var TERMS_SENTENCE = 'خصملي لا يبيع ولا يشحن. موقع مستقل لعرض أقوى خصومات علي إكسبريس، والدفع والشحن بالكامل عبر علي إكسبريس. التفاصيل في <a href="/about#terms">الشروط والأحكام</a>.';
+  var termsOk = false;
+
+  function termsAccepted() {
+    if (termsOk) return true;
+    try { return localStorage.getItem(TERMS_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  /* العلم بيتسجل أول ما التنبيه يظهر، مش لما يتقبل: يعني بيظهر مرة واحدة بس */
+  function markTermsSeen() {
+    termsOk = true;
+    try { localStorage.setItem(TERMS_KEY, '1'); } catch (e) {}
+  }
+
+  function showTerms() {
+    if (termsAccepted()) return;
+    markTermsSeen();
+    var gate = document.createElement('div');
+    gate.className = 'terms-gate';
+    gate.id = 'terms-gate';
+    gate.setAttribute('role', 'dialog');
+    gate.setAttribute('aria-modal', 'true');
+    gate.setAttribute('aria-labelledby', 'terms-gate-title');
+    gate.innerHTML =
+      '<div class="terms-card">' +
+        '<h2 id="terms-gate-title">الشروط والأحكام</h2>' +
+        '<p class="terms-line">' + TERMS_SENTENCE + '</p>' +
+        '<div class="terms-acts">' +
+          '<button class="terms-ok" type="button">موافق</button>' +
+          '<a class="terms-more" href="/about#terms">اقرأ الشروط كاملة</a>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(gate);
+    var ok = gate.querySelector('.terms-ok');
+    ok.addEventListener('click', function () {
+      gate.classList.remove('show');
+      setTimeout(function () { if (gate.parentNode) gate.parentNode.removeChild(gate); }, 220);
+    });
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { gate.classList.add('show'); });
+    });
+    setTimeout(function () { try { ok.focus(); } catch (e) {} }, 80);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showTerms);
+  else showTerms();
 
   /* ---------- عامل الخدمة ---------- */
   if ('serviceWorker' in navigator) {

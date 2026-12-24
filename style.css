@@ -417,6 +417,31 @@ body{padding-bottom:calc(var(--bar-h) + env(safe-area-inset-bottom))}
   .offline-bar span{flex:1 1 100%}
 }
 
+/* ===== تنبيه الشروط: مرة واحدة أول زيارة ===== */
+.terms-gate{
+  position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:18px;
+  background:rgba(6,12,16,.55);opacity:0;transition:opacity .2s ease;
+}
+.terms-gate.show{opacity:1}
+.terms-card{
+  width:100%;max-width:420px;background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:20px 18px;transform:translateY(10px);transition:transform .2s ease;
+}
+.terms-gate.show .terms-card{transform:none}
+.terms-card h2{font-size:16px;line-height:1.5;margin:0 0 10px}
+.terms-line{margin:0 0 16px;font-size:15px;line-height:1.8}
+.terms-line a{color:var(--accent)}
+.terms-acts{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.terms-ok{
+  border:0;background:var(--accent);color:var(--accent-ink);font-family:inherit;
+  border-radius:999px;padding:11px 28px;font-size:14px;font-weight:500;
+  transition:filter .15s ease,transform .12s ease;
+}
+.terms-ok:hover{filter:brightness(.94)}
+.terms-ok:active{transform:scale(.98)}
+.terms-more{font-size:13.5px;color:var(--muted)}
+
 /* سطر «البحث محتاج إنترنت» تحت مربع البحث */
 .search-note{
   flex:1 1 100%;order:4;margin:6px 0 0;font-size:12.5px;line-height:1.5;
