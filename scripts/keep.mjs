@@ -159,14 +159,18 @@ export function buildKeep(rows, opts = {}) {
 export const KEEP_KEY = 'keep';
 
 export async function loadKeep(query) {
-  const rs = await query("SELECT k, v FROM meta WHERE k = 'keep_meta' OR k LIKE 'keep_%'");
+  const rs = await query("SELECT k, v FROM meta WHERE k IN ('keep_meta','prune_on') OR k LIKE 'keep_%'");
   const rows = (rs[0] && rs[0].results) || [];
   const chunks = [];
   let meta = null;
+  let pruneFlag = null;
   for (const r of rows) {
     if (r.k === 'keep_meta') { try { meta = JSON.parse(r.v); } catch (e) { meta = null; } }
+    else if (r.k === 'prune_on') pruneFlag = String(r.v);
     else if (/^keep_\d+$/.test(r.k)) chunks.push({ i: Number(r.k.slice(5)), v: r.v });
   }
+  // مفتاح التقليم صف مستقل في meta، وبيتحفظ لوحده عشان بناء القائمة ميمسحهوش
+  if (meta) meta.prune_on = pruneFlag === null ? meta.prune_on : pruneFlag;
   if (!meta) return { ids: new Set(), meta: null, chunks: 0 };
   chunks.sort((a, b) => a.i - b.i);
   const ids = new Set();
