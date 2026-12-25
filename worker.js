@@ -80,7 +80,16 @@ function isForEgypt(item) {
   return regions.some((r) => /^(EG|WW|WORLD|ALL)$/i.test(String(r)));
 }
 
+/* المتجر الوحيد المسموح بيه دلوقتي: علي إكسبريس */
+const ONLY_CAMPAIGN_ID = '6115';
+function isAllowedStore(campaign) {
+  const name = String((campaign && campaign.name) || '').toLowerCase();
+  const id = String((campaign && campaign.id) || '');
+  return id === ONLY_CAMPAIGN_ID || name.includes('aliexpress');
+}
+
 function normalize(item) {
+  if (!isAllowedStore(item.campaign)) return null;
   const code = (item.promocode || '').trim();
   if (!code) return null; // الكوبونات اللي من غير كود مش بتتحط، الزائر بييجي عشان ينسخ كود
   const target = item.goto_link || item.frameset_link || (item.campaign && item.campaign.site_url) || SITE_FALLBACK;
