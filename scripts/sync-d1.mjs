@@ -163,11 +163,7 @@ export async function syncD1(rows, opts = {}) {
       note: 'اتبنت قائمة الإبقاء — مفيش أي مسح في اللفة دي'
     };
   }
-  const pruneFlag = keep.meta ? String(keep.meta.prune_on || '') : '';
-  const pruneOn = pruneFlag === '1';
-  /* prune_on = 'off' يعني مزامنة بس: لا تقليم ولا مسح للي خرج من الخلاصة. */
-  const deletesOff = pruneFlag === 'off';
-  const mode = pruneOn ? 'prune' : (deletesOff ? 'off' : 'deletes');
+  const pruneOn = keep.meta && String(keep.meta.prune_on || '') === '1';
 
   /* الأضعف في كل نوع من اللي محتفظينه: الإحلال بيحصل عليه بس،
      فعدد المنتجات بيفضل 30,000 بالظبط ومش بيكبر لوحده. */
@@ -213,7 +209,7 @@ export async function syncD1(rows, opts = {}) {
   const todo = plan.slice(0, maxWrites);
   /* وقت التقليم بنوقف مسح "اللي خرج من الخلاصة": التقليم بيمسحه على أي حال،
      ومسحه اليومي لوحده بياكل نص الحصة (14,428 صف × 5 = 72,000 صف). */
-  const deleteBudget = (pruneOn || deletesOff) ? 0 : Math.max(0, maxWrites - todo.length);
+  const deleteBudget = pruneOn ? 0 : Math.max(0, maxWrites - todo.length);
   const toDelete = stale.slice(0, deleteBudget);
 
   /* التقليم: بيتشغّل بس لو meta.prune_on = '1'، وبسقف في المرة الواحدة */
@@ -260,7 +256,8 @@ export async function syncD1(rows, opts = {}) {
 
   /* تحديث القائمة: اللي دخل جديد يتضاف، واللي خرج من الخلاصة يتشال */
   let keepUpdated = 0;
-  if (!failed) {
+  /* في مود off القائمة متجمدة زي ما هي: مفيش مسح ومفيش إحلال، فمش بنلمسها. */
+  if (!failed && !deletesOff) {
     for (const r of intake) keep.ids.add(String(r.id));
     for (const id of displaced) keep.ids.delete(String(id));
     for (const id of stale) keep.ids.delete(String(id));
@@ -275,7 +272,6 @@ export async function syncD1(rows, opts = {}) {
     d1_before: existing.size,
     keep_total: keep.ids.size,
     prune_on: pruneOn,
-    mode,
     intake: intake.length,
     prune_candidates: pruneTargets.length,
     est_rows_written: estWriteRows + pruneTargets.length * ROW_COST,
