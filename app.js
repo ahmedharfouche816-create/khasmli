@@ -694,13 +694,30 @@
       '</button>';
   }
 
+  /* صفحات المنتجات الثابتة اللي ليها صفحة حقيقية على الموقع (بتتولد من نفس البيانات) */
+  var STATIC_SLUGS = ["2025-new-lace-bubble-sleeves-transparent-round-neck-solid-co", "e9-rhinestone-decorated-pumpkin-carriage-jewelry-box-storage", "2025-men-s-sleeveless-fitness-sports-drawstring-solid-color", "new-fashion-chiffon-shirt-small-fragrant-temperament-slim-fi", "d9-450ml-double-stainless-steel-beer-cup-drink-outdoor-campi", "2025-women-s-spring-and-summer-sleeveless-satin-shirt-europe", "d9-400ml-milk-frothing-pitcher-304-stainless-steel-coffee-cu", "dahlia-printed-silk-shirt-mulberry-silk-light-luxury-shirt-f", "d9-japanese-sushi-dish-fan-shaped-plate-bowl-creative-irregu", "2023-summer-new-fashion-retro-striped-polo-shirt-street-men", "customized-luxury-evening-dresses-2026-organza-sleeve-specia", "c9-glowing-pendulum-ball-led-light-up-glass-balls-desktop-or", "fashion-scarf-collar-lace-up-bow-polka-dot-blouses-women-clo", "d9-24cm-nonstick-frying-pan-stainless-steel-cooking-beef-ski", "blue-quinceanera-dresses-new-classic-off-the-shoulder-prince", "d9-reversible-placemats-set-of-8-faux-leather-washable-table", "black-joker-l-g-b-visual-style-retro-casual-plaid-pattern-br", "4-pcs-car-seat-cushion-set-with-2-neck-pillows-and-2-back-pa", "new-summer-v-neck-pullover-loose-solid-color-shirt-chiffon-s", "f9-silicone-drain-mat-kitchen-tableware-dish-drying-mat-485x", "lantern-sleeves-shirt-women-top-summer-women-shirt-summer-wo", "d9-circle-hanging-wind-spinner-yard-garden-decor-illusion-fl", "women-blouse-off-shoulder-puff-long-sleeve-applique-slant-sh", "e9-lucky-hummingbird-crystal-suncatcher-hanging-glass-sunlig", "2026-women-cropped-tops-round-neck-long-sleeve-sequin-embell", "folding-movable-sofa-bed-multi-functional-dual-purpose-doubl", "fashionable-burgundy-blouse-women-loose-bat-sleeve-tops-wome", "winter-luxury-rabbit-fur-plush-car-cushion-full-surround-war", "stretchy-tops-elastic-tops-stylish-women-s-ribbed-texture-lo", "teddy-velvet-lazy-floor-sitting-pier-luxurious-futon-stool-c", "lace-sleeve-blouse-comfortable-pblouse-women-s-o-neck-pullov", "modern-simple-storage-folding-stool-household-entryway-stora", "women-shirt-women-s-lapel-short-sleeve-shirt-tops-loose-fit", "wall-cabinet-corner-makeup-display-disinfecting-cabinet-smal", "pure-color-ruffle-hem-cuffs-casual-blouse-ruffle-detail-wome", "chocolate-fondue-mug-with-fork-melting-cups-hot-pot-ceramic", "2026-clavicle-neckline-top-women-t-shirt-women-s-satin-round", "high-value-santa-claus-ceramic-mug-with-lid-spoon-cute-water", "women-cotton-shirt-soft-skin-friendly-blouse-women-s-cotton", "succulents-pot-ornaments-garden-window-charm-stakes-whimsica", "2025-european-and-american-spring-and-summer-new-v-neck-men", "solar-garden-lights-halloween-solar-tree-stump-light-with-gh", "2026-women-tops-modal-long-sleeve-turtle-neck-solid-color-ba", "nordic-sofa-side-square-chair-foot-stools-living-room-househ", "women-lapel-long-sleeve-shirt-tops-loose-fit-single-breasted", "nordic-modern-gold-lifting-rotating-chair-for-bar-restaurant", "women-solid-color-pullover-tops-high-collar-mesh-stitching-h", "coffee-mug-heater-with-adjustable-temperatures-coffee-cup-wa", "women-loose-fit-t-shirt-round-neck-long-sleeve-sparkling-ref", "wood-coffee-table-family-small-apartment-sofa-side-living-ro", "bow-detail-blouse-women-shirt-off-shoulder-shirt-women-s-asy", "d60cm-creative-nordic-iron-tea-table-round-coffee-table-for", "women-summer-tops-halter-sleeveless-loose-fit-blouse-solid-c", "solid-wood-table-with-acrylic-transparent-legs-light-luxury", "women-loose-fit-shirt-v-neck-lantern-long-sleeve-two-button", "adjustable-foot-hammock-portable-airplane-foot-hammock-with", "turn-down-collar-long-sleeve-single-breasted-patch-pocket-lo", "women-summer-tops-women-blouse-women-s-loose-fit-summer-blou", "wrought-iron-rotating-bar-chair-household-island-chair-light", "2026-women-s-pu-medium-fashionable-versatile-shoulder-crossb", "comfortable-lazy-sofa-lounge-chair-with-backrest-single-comp", "women-s-dusty-rose-pebble-grain-leather-mini-top-handle-bag", "french-light-luxury-retro-dining-chair-nordic-simple-home-me"];
+  var STATIC_SET = {};
+  for (var _si = 0; _si < STATIC_SLUGS.length; _si++) STATIC_SET[STATIC_SLUGS[_si]] = 1;
+
+  function slugTitle(t) {
+    return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/g, '');
+  }
+
+  /* لينك الكارت: الصفحة الثابتة لو موجودة، وإلا لينك الأفليت مباشرة. مفيش product?id= هنا */
+  function cardLink(p) {
+    var s = (p && p.t) ? slugTitle(p.t) : '';
+    if (s && STATIC_SET[s]) return '/product-' + s;
+    if (p && p.u) return p.u;
+    return '/';
+  }
+
   function cardHTML(p, eager) {
     var price = money(p.p);
     var d = Math.round(discountPercent(p));
     var badge = d >= 5 ? '<span class="badge">-' + d + '%</span>' : '';
     var old = p.o && p.o > p.p ? '<span class="old">' + money(p.o) + '</span>' : '';
-    /* الكارت بيفتح صفحة المنتج عندنا، واللينك الأفليت بقى في آخر صفحة المنتج */
-    var purl = p._id ? productURL(p._id) : (p.u || '#');
+    /* الكارت بيفتح صفحة المنتج الثابتة لو موجودة، وإلا لينك الأفليت على طول */
+    var purl = cardLink(p);
     return '' +
       '<article class="card" data-y="' + esc(String(p.y || 0)) + '"' + (p._id ? ' data-id="' + esc(String(p._id)) + '"' : '') + '>' +
         '<a class="card-media" href="' + esc(purl) + '" tabindex="-1" aria-hidden="true">' +
