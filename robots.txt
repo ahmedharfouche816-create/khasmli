@@ -3,5 +3,3 @@ Allow: /
 Disallow: /preview.html
 
 Sitemap: https://khasmli.pages.dev/sitemap.xml
-
-Sitemap: https://khasmli.pages.dev/sitemap-products.xml
