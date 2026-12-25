@@ -238,7 +238,25 @@ export function transform(raw, today) {
   return { coupons, skipped };
 }
 
+/* ===== مفتاح الكوبونات =====
+   مقفول بطلب صاحب الموقع (25 ديسمبر 2026): مفيش كوبونات على الموقع خالص.
+   الكود كله باقي زي ما هو؛ رجّعه بـ true بس. */
+const COUPONS_ENABLED = false;
+
 async function main() {
+  if (!COUPONS_ENABLED) {
+    const fs = await import('node:fs/promises');
+    const data = {
+      updated: new Date().toISOString(),
+      click_base: '',
+      product_base: '',
+      fallback_url: FALLBACK,
+      coupons: []
+    };
+    await fs.writeFile(new URL('../coupons.json', import.meta.url), JSON.stringify(data, null, 2) + '\n', 'utf8');
+    console.log('الكوبونات مقفولة: coupons.json اتفضّى ومفيش سحب من Admitad');
+    return;
+  }
   const token = await getToken();
   const raw = await fetchCoupons(token);
   const today = new Date().toISOString().slice(0, 10);
