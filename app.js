@@ -17,6 +17,7 @@
     fDisc: '',
     mode: 'browse',
     shown: 0,
+    busy: false,
     cache: {},
     partial: false,
     loading: false,
@@ -1303,8 +1304,10 @@
       }
       return fetch(WORKER + path + '?' + qs.join('&'), { cache: 'no-store' }).then(function (r) {
         if (r.status === 503) { state.netDown = true; throw new Error('offline'); }
+        if (r.status >= 500) { state.busy = true; throw new Error('busy'); }
         if (!r.ok) throw new Error('HTTP ' + r.status);
         state.netDown = false;
+        state.busy = false;
         return r.json();
       }).then(function (d) {
         var raw = d.products || [];
@@ -1323,6 +1326,7 @@
         }
         return list;
       }).catch(function (err) {
+        if (err && err.message === 'busy') { state.busy = true; state.netDown = false; throw err; }
         state.netDown = true;
         notifyNetDown();
         throw err;
@@ -1466,6 +1470,7 @@
     if (reset) {
       state.shown = 0;
       state.netDown = false;
+      state.busy = false;
       var g = gridEl();
       if (g) g.innerHTML = '';
     }
@@ -1486,6 +1491,7 @@
     }).catch(function () {
       state.loading = false;
       clearSkeleton();
+      if (state.busy) { showBusyState(); return; }
       if (isOffline() || state.netDown) {
         if (state.q) { showOfflineState('البحث محتاج إنترنت'); return; }
         if (!state.shown) return useSavedSet();
@@ -1540,6 +1546,17 @@
     sb.hidden = false;
     setState(title || 'محتاج إنترنت',
       'النت واقف دلوقتي. المحفوظات والمشاهدة شغالين من غير نت.');
+    updateMore();
+  }
+
+  /* السيرفر مشغول: الغلط عندنا مش عند الزائر، فمنقولوش إن النت واقف */
+  function showBusyState() {
+    var sb = stateBox();
+    if (!sb) return;
+    var grid = gridEl();
+    if (grid && sb.parentNode && sb.nextElementSibling !== grid) sb.parentNode.insertBefore(sb, grid);
+    sb.hidden = false;
+    setState('الموقع مشغول', 'الموقع مشغول شويّة، جرّب تاني بعد لحظة.');
     updateMore();
   }
 
