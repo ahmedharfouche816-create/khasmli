@@ -480,6 +480,8 @@ async function getSection(env, ctx, kind, cat) {
   return data;
 }
 
+const SITEMAP_CHUNK = 45000;
+const xmlOut = (b) => new Response(b, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=21600' } });
 const HTML_HDR = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=1800' };
 
 function esc2(v) {
@@ -627,7 +629,7 @@ export default {
         ? decodeURIComponent(url.pathname.slice(3)).replace(/\/$/, '')
         : (url.searchParams.get('id') || '');
       if (!pid) return new Response(htmlPage('مش موجود', '<h1>الصفحة مش موجودة</h1><p><a href="/">ارجع للرئيسية</a></p>'), { status: 404, headers: HTML_HDR });
-      const data = await cachedJSON(env, ctx, 'ssr:' + pid, 6 * 3600, async () => {
+      const data = await cachedJSON(env, ctx, 'ssr:' + pid, 12 * 3600 * 1000, async () => {
         const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(pid).first();
         if (!r) return { gone: true, alts: [] };
         const alts = await env.DB.prepare('SELECT * FROM products WHERE cat = ? AND id != ? ORDER BY disc DESC LIMIT 4').bind(r.cat, pid).all();
@@ -636,14 +638,39 @@ export default {
       return new Response(renderProductPage(pid, data), { headers: HTML_HDR });
     }
 
+    /* ===== خرائط الموقع: فهرس + أجزاء =====
+       جوجل بياخد 50 ألف رابط في الملف الواحد، والكتالوج أكبر من كده،
+       فبنطلع فهرس بيشاور على أجزاء، وكل جزء بيتقري مرة ويتركن في KV يوم كامل. */
     if (url.pathname === '/sitemap-products.xml') {
-      const cachedSm = await env.CLICKS.get('sitemap:products');
-      if (cachedSm) return new Response(cachedSm, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=21600' } });
-      const rs = await env.DB.prepare('SELECT id FROM products ORDER BY disc DESC LIMIT 30000').all();
+      const cachedSm = await env.CLICKS.get('sitemap:index');
+      if (cachedSm) return xmlOut(cachedSm);
+      const cnt = await cachedJSON(env, ctx, 'ssr:count', 24 * 3600 * 1000, async () => {
+        const c = await env.DB.prepare('SELECT count(*) AS n FROM products').first();
+        return { n: Number((c && c.n) || 0) };
+      });
+      const pages = Math.max(1, Math.ceil(Number(cnt.n || 0) / SITEMAP_CHUNK));
+      const today = new Date().toISOString().slice(0, 10);
+      const items = [];
+      for (let i = 0; i < pages; i++) {
+        items.push('  <sitemap><loc>https://khasmli.pages.dev/sitemap-p/' + i + '.xml</loc><lastmod>' + today + '</lastmod></sitemap>');
+      }
+      const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + items.join('\n') + '\n</sitemapindex>\n';
+      if (ctx && ctx.waitUntil) ctx.waitUntil(env.CLICKS.put('sitemap:index', xml, { expirationTtl: 86400 }).catch(() => {}));
+      return xmlOut(xml);
+    }
+
+    const chunkMatch = url.pathname.match(/^\/sitemap-p\/(\d+)\.xml$/);
+    if (chunkMatch) {
+      const idx = parseInt(chunkMatch[1], 10);
+      const key = 'sitemap:p:' + idx;
+      const hit = await env.CLICKS.get(key);
+      if (hit) return xmlOut(hit);
+      const rs = await env.DB.prepare('SELECT id FROM products ORDER BY id LIMIT ? OFFSET ?')
+        .bind(SITEMAP_CHUNK, idx * SITEMAP_CHUNK).all();
       const urls = (rs.results || []).map((r) => '  <url><loc>https://khasmli.pages.dev/p/' + encodeURIComponent(r.id) + '</loc><changefreq>daily</changefreq></url>').join('\n');
       const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '\n</urlset>\n';
-      if (ctx && ctx.waitUntil) ctx.waitUntil(env.CLICKS.put('sitemap:products', xml, { expirationTtl: 21600 }));
-      return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=21600' } });
+      if (ctx && ctx.waitUntil) ctx.waitUntil(env.CLICKS.put(key, xml, { expirationTtl: 86400 }).catch(() => {}));
+      return xmlOut(xml);
     }
 
     return new Response('khasmli worker ok', {
