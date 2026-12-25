@@ -22,7 +22,11 @@ const PAGE = 5000;        // صفوف في كل قراءة
 const BATCH_STMTS = 200;  // statements في الطلب الواحد
 const IN_CHUNK = 100;     // أقصى عدد ids في DELETE واحد
 const MIN_CATALOG = 1000; // تحت كده بنفترض إن السحب فشل: ممنوع نمسح حاجة
-const PRUNE_CAP = Number(process.env.D1_PRUNE_CAP || 20000); // أقصى عدد صفوف تتقلم في المزامنة الواحدة
+const PRUNE_CAP = Number(process.env.D1_PRUNE_CAP || 20000); // سقف احتياطي للتقليم
+/* كل صف بنكتبه بيكلف حوالي 5 صفوف في حصة D1: الصف نفسه + فهرس FTS + فهارس الأعمدة.
+   الحصة 100,000 صف في اليوم، فبنسيب 5% أمان وبنقيس التقليم على اللي فاضل فعليًا. */
+const ROW_COST = Number(process.env.D1_ROW_COST || 5);
+const DAILY_BUDGET = Number(process.env.D1_DAILY_BUDGET || 95000);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -203,15 +207,20 @@ export async function syncD1(rows, opts = {}) {
 
   const plan = upsertsNew.concat(upsertsChanged, intake);
   const todo = plan.slice(0, maxWrites);
-  const deleteBudget = Math.max(0, maxWrites - todo.length);
+  /* وقت التقليم بنوقف مسح "اللي خرج من الخلاصة": التقليم بيمسحه على أي حال،
+     ومسحه اليومي لوحده بياكل نص الحصة (14,428 صف × 5 = 72,000 صف). */
+  const deleteBudget = pruneOn ? 0 : Math.max(0, maxWrites - todo.length);
   const toDelete = stale.slice(0, deleteBudget);
 
   /* التقليم: بيتشغّل بس لو meta.prune_on = '1'، وبسقف في المرة الواحدة */
   const displacedSet = new Set(displaced);
   let pruneTargets = displaced.slice();
+  /* المقاس: اللي فاضل من حصة اليوم بعد الكتابة والتحديث، مقسوم على تكلفة الصف */
+  const estWriteRows = todo.length * ROW_COST + displaced.length * ROW_COST;
+  const pruneRoom = Math.max(0, Math.floor((DAILY_BUDGET - estWriteRows) / ROW_COST) - displaced.length);
   if (pruneOn && feedOk) {
     const staleSet = new Set(stale);
-    const room = Math.min(PRUNE_CAP, Math.max(0, maxWrites - todo.length - toDelete.length));
+    const room = Math.min(PRUNE_CAP, pruneRoom, Math.max(0, maxWrites - todo.length - toDelete.length));
     for (const id of existing.keys()) {
       if (pruneTargets.length >= room) break;
       if (keep.ids.has(String(id)) || staleSet.has(id) || displacedSet.has(id)) continue;
@@ -264,6 +273,7 @@ export async function syncD1(rows, opts = {}) {
     prune_on: pruneOn,
     intake: intake.length,
     prune_candidates: pruneTargets.length,
+    est_rows_written: estWriteRows + pruneTargets.length * ROW_COST,
     pruned,
     keep_saved: keepUpdated,
     catalog: rows.length,
