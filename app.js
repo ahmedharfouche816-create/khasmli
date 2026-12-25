@@ -922,18 +922,30 @@
   /* ---------- الصفحة الرئيسية: أقسام أفقية ----------
      كل قسم بياخد 12 منتج من /section على الوركر (مكاش هناك 6 ساعات)،
      وأول قسم بيرسم فورًا من الطقم الجاهز top.json قبل أي نداء. */
+  /* الفئات اللي بتدفع أكتر (6.9%) الأول، والإلكترونيات (2.3%) آخر الواجهة */
+  var PAY_ORDER = { apparel: 0, home: 1, sports: 2, beauty: 3, electronics: 9 };
+  function payRank(it) {
+    var k = (it && (it.c || it.cat)) || '';
+    return (PAY_ORDER[k] === undefined) ? 5 : PAY_ORDER[k];
+  }
+  function paySort(list) {
+    return list.map(function (it, i) { return { it: it, i: i }; })
+      .sort(function (a, b) { return (payRank(a.it) - payRank(b.it)) || (a.i - b.i); })
+      .map(function (x) { return x.it; });
+  }
+
   var RAILS = [
-    { id: 'deals', title: 'عروض اليوم', all: '/?view=grid', sec: 'kind=deals' },
+    { id: 'deals', title: 'عروض اليوم', all: '/?view=grid', sec: 'kind=deals', src: 'data/featured.json' },
     { id: 'deep', title: 'خصم 70% وأكثر', all: '/?view=grid&disc=70', path: '/browse?sort=disc', start: 5, more: true, keep: function (it) { var d = Math.round(discountPercent(it)); return d >= 70 && d <= 85; } },
     { id: 'save', title: 'أكبر انخفاض في السعر', all: '/?view=grid&sort=save', sec: 'kind=save' }
   ];
   /* الأقسام بقت شرائح تحت العنوان بدل خمسة أرتال منفصلة: الصفحة أقصر وأوضح */
   var CATS = [
-    { id: 'electronics', name: 'الإلكترونيات' },
     { id: 'apparel', name: 'الأزياء' },
     { id: 'home', name: 'المنزل والحديقة' },
+    { id: 'sports', name: 'الرياضة' },
     { id: 'beauty', name: 'الجمال والعناية' },
-    { id: 'sports', name: 'الرياضة' }
+    { id: 'electronics', name: 'الإلكترونيات' }
   ];
   var RAIL_N = 12;
 
@@ -983,7 +995,7 @@
         return passesQualityGuards(it);
       });
       if (r.keep) items = items.filter(r.keep);
-      return items.slice(0, RAIL_N);
+      return paySort(items).slice(0, RAIL_N);
     }).catch(function () { return []; });
   }
 
@@ -1239,6 +1251,17 @@
       var start = r.start || 0;
       /* مفيش نت: منستناش طلبات هتفشل، بنروح على المحفوظ على طول */
       if (isOffline()) return railFallback(r).then(function (items) { fillRail(r, items, i === 0); });
+      if (r.src) {
+        return loadJSON(r.src).then(function (d) {
+          var list = (d.items || []).filter(passesQualityGuards);
+          if (r.keep) list = list.filter(r.keep);
+          list = list.slice(0, RAIL_N);
+          if (!list.length) throw new Error('empty');
+          fillRail(r, list, i === 0);
+        }).catch(function () {
+          return railFallback(r).then(function (items) { fillRail(r, items, i === 0); });
+        });
+      }
       var url = r.path ? (r.path + '&page=' + start) : ('/section?' + r.sec);
       return grab(url)
         .then(function (list) {
@@ -1252,7 +1275,7 @@
           return list;
         })
         .then(function (list) {
-          list = list.slice(0, RAIL_N);
+          list = paySort(list).slice(0, RAIL_N);
           if (!list.length) throw new Error('empty');
           fillRail(r, list, i === 0);
         })
