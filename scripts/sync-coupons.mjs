@@ -187,12 +187,21 @@ function withSubId(link, id) {
   return link + sep + 'subid=' + encodeURIComponent(id);
 }
 
+/* المتجر الوحيد المسموح بيه دلوقتي: علي إكسبريس. أي برنامج تاني بيتشال من الخلاصة. */
+const ONLY_CAMPAIGN_ID = '6115';
+function isAllowedStore(campaign) {
+  const name = String((campaign && campaign.name) || '').toLowerCase();
+  const id = String((campaign && campaign.id) || '');
+  return id === ONLY_CAMPAIGN_ID || name.includes('aliexpress');
+}
+
 export function transform(raw, today) {
   const seen = new Set();
   const coupons = [];
-  const skipped = { noCode: 0, notEg: 0, expired: 0, inactive: 0, dup: 0 };
+  const skipped = { noCode: 0, notEg: 0, expired: 0, inactive: 0, dup: 0, otherStore: 0 };
 
   for (const item of raw) {
+    if (!isAllowedStore(item.campaign)) { skipped.otherStore++; continue; }
     if (item.status && item.status !== 'active') { skipped.inactive++; continue; }
     if (item.date_end && item.date_end.slice(0, 10) < today) { skipped.expired++; continue; }
     const regions = item.regions || [];
@@ -246,7 +255,7 @@ async function main() {
   const fs = await import('node:fs/promises');
   await fs.writeFile(new URL('../coupons.json', import.meta.url), JSON.stringify(data, null, 2) + '\n', 'utf8');
 
-  console.log(`raw=${raw.length} kept=${coupons.length} no_code=${skipped.noCode} not_eg=${skipped.notEg} expired=${skipped.expired} inactive=${skipped.inactive} dup=${skipped.dup}`);
+  console.log(`raw=${raw.length} kept=${coupons.length} other_store=${skipped.otherStore} no_code=${skipped.noCode} not_eg=${skipped.notEg} expired=${skipped.expired} inactive=${skipped.inactive} dup=${skipped.dup}`);
   for (const c of coupons) console.log(`  ${c.store.name} | ${c.code} | ${c.title} | ${c.min_spend || '-'} | ${c.expires || 'بدون تاريخ'}`);
 }
 
