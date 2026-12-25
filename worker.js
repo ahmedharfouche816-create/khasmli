@@ -80,6 +80,11 @@ function isForEgypt(item) {
   return regions.some((r) => /^(EG|WW|WORLD|ALL)$/i.test(String(r)));
 }
 
+/* ===== مفتاح الكوبونات =====
+   مقفول بطلب صاحب الموقع (25 ديسمبر 2026): مفيش كوبونات على الموقع خالص.
+   الكود باقي زي ما هو؛ رجّعه بـ true بس. */
+const COUPONS_ENABLED = false;
+
 /* المتجر الوحيد المسموح بيه دلوقتي: علي إكسبريس */
 const ONLY_CAMPAIGN_ID = '6115';
 function isAllowedStore(campaign) {
@@ -110,7 +115,18 @@ function normalize(item) {
   };
 }
 
+function emptyCouponsFile() {
+  return {
+    updated: new Date().toISOString(),
+    click_base: '',
+    product_base: '',
+    fallback_url: SITE_FALLBACK,
+    coupons: []
+  };
+}
+
 async function buildCouponsFile(env) {
+  if (!COUPONS_ENABLED) return emptyCouponsFile();
   const ids = campaignIds(env);
   let raw = [];
   for (const id of ids) {
@@ -468,6 +484,7 @@ export default {
   async scheduled(event, env, ctx) {
     const cron = (event && event.cron) || '';
     if (cron === '0 4 * * *') {
+      if (!COUPONS_ENABLED) return; // الكوبونات مقفولة: مفيش سحب ولا كتابة
       ctx.waitUntil(refreshOffers(env).catch((e) => console.error('cron refresh failed:', e.message)));
       return;
     }
@@ -480,6 +497,9 @@ export default {
     if (url.pathname === '/go') return handleClick(url, env, ctx);
 
     if (url.pathname === '/offers') {
+      if (!COUPONS_ENABLED) {
+        return new Response(JSON.stringify({ ...emptyCouponsFile(), source: 'off' }), { headers: CORS });
+      }
       try {
         const { data, source } = await getOffers(env, ctx, false);
         return new Response(JSON.stringify({ ...data, source }), { headers: CORS });
