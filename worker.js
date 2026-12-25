@@ -480,6 +480,50 @@ async function getSection(env, ctx, kind, cat) {
   return data;
 }
 
+const HTML_HDR = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=1800' };
+
+function esc2(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function htmlPage(title, body) {
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + esc2(title) + '</title><link rel="stylesheet" href="/style.css"></head><body>' +
+    '<div style="max-width:880px;margin:0 auto;padding:20px 16px 40px">' + body + '</div></body></html>';
+}
+
+function renderProductPage(pid, data) {
+  const U = 'https://khasmli.pages.dev/p/' + encodeURIComponent(pid);
+  if (!data || data.gone || !data.row) {
+    const alts = (data && data.alts) || [];
+    const cards = alts.map((a) => '<li><a href="/p/' + encodeURIComponent(a.id) + '">' + esc2(a.t) + '</a> — ' + Number(a.p).toFixed(2) + ' $</li>').join('');
+    return htmlPage('المنتج مش متاح — خصملي',
+      '<h1>المنتج ده مش متاح دلوقتي</h1><p>يمكن نفد أو اتشال من المتجر. جرّب بدايل قريبة:</p><ul>' + (cards || '<li><a href="/">كل المنتجات</a></li>') + '</ul>');
+  }
+  const r = data.row;
+  const p = Number(r.p || 0), o = Number(r.o || 0), d = Math.round(Number(r.d || 0));
+  const title = r.t + ' — ' + p.toFixed(2) + ' دولار | خصملي';
+  const desc = r.t + '، السعر ' + p.toFixed(2) + ' دولار' + (o > p ? ' بدل ' + o.toFixed(2) + ' دولار' : '') + '. شوف السعر الحالي على علي إكسبريس.';
+  const body =
+    '<h1>' + esc2(r.t) + '</h1>' +
+    '<p>' + esc2(r.c || '') + (r.ty ? ' · ' + esc2(r.ty) : '') + '</p>' +
+    (r.i ? '<img src="' + esc2(r.i) + '" alt="' + esc2(r.t) + '" width="420" height="420" style="max-width:100%;height:auto;border-radius:16px">' : '') +
+    '<p><b>' + p.toFixed(2) + ' $</b>' + (o > p ? ' <s>' + o.toFixed(2) + ' $</s> <span>خصم ' + d + '%</span>' : '') + '</p>' +
+    '<p>السعر والخصم زي ما هما ظاهرين في صفحة المنتج على علي إكسبريس وقت آخر تحديث، وممكن يتغيروا. الشراء بيتم على علي إكسبريس.</p>' +
+    '<p><a href="' + esc2(r.u || '/') + '" rel="nofollow sponsored noopener">شوف السعر على علي إكسبريس</a></p>';
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + esc2(title) + '</title>' +
+    '<meta name="description" content="' + esc2(desc) + '">' +
+    '<link rel="canonical" href="' + U + '">' +
+    '<meta property="og:type" content="product"><meta property="og:title" content="' + esc2(title) + '">' +
+    '<meta property="og:description" content="' + esc2(desc) + '">' +
+    (r.i ? '<meta property="og:image" content="' + esc2(r.i) + '">' : '') +
+    '<link rel="stylesheet" href="/style.css"></head><body>' +
+    '<div style="max-width:880px;margin:0 auto;padding:20px 16px 40px">' + body + '</div></body></html>';
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const cron = (event && event.cron) || '';
@@ -573,6 +617,33 @@ export default {
         const ok = !!(data && data.id);
         return new Response(JSON.stringify(data), { status: ok ? 200 : 404, headers: CORS });
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
+    }
+
+    /* ===== صفحات المنتج المولّدة على السيرفر (Googlebot بيشوفها من غير JS) =====
+       مسار واحد لكل المنتجات: /p/<id>. مفيش ملفات، ومفيش أي كتابة في D1.
+       لو المنتج اتشال من الخلاصة، الصفحة بتقول إنه مش متاح وبتقترح بدايل — مش 404. */
+    if (url.pathname === '/p' || url.pathname.startsWith('/p/')) {
+      const pid = url.pathname.startsWith('/p/')
+        ? decodeURIComponent(url.pathname.slice(3)).replace(/\/$/, '')
+        : (url.searchParams.get('id') || '');
+      if (!pid) return new Response(htmlPage('مش موجود', '<h1>الصفحة مش موجودة</h1><p><a href="/">ارجع للرئيسية</a></p>'), { status: 404, headers: HTML_HDR });
+      const data = await cachedJSON(env, ctx, 'ssr:' + pid, 6 * 3600, async () => {
+        const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(pid).first();
+        if (!r) return { gone: true, alts: [] };
+        const alts = await env.DB.prepare('SELECT * FROM products WHERE cat = ? AND id != ? ORDER BY disc DESC LIMIT 4').bind(r.cat, pid).all();
+        return { row: rowOut(r), alts: (alts.results || []).map(rowOut) };
+      });
+      return new Response(renderProductPage(pid, data), { headers: HTML_HDR });
+    }
+
+    if (url.pathname === '/sitemap-products.xml') {
+      const cachedSm = await env.CLICKS.get('sitemap:products');
+      if (cachedSm) return new Response(cachedSm, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=21600' } });
+      const rs = await env.DB.prepare('SELECT id FROM products ORDER BY disc DESC LIMIT 30000').all();
+      const urls = (rs.results || []).map((r) => '  <url><loc>https://khasmli.pages.dev/p/' + encodeURIComponent(r.id) + '</loc><changefreq>daily</changefreq></url>').join('\n');
+      const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '\n</urlset>\n';
+      if (ctx && ctx.waitUntil) ctx.waitUntil(env.CLICKS.put('sitemap:products', xml, { expirationTtl: 21600 }));
+      return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=21600' } });
     }
 
     return new Response('khasmli worker ok', {
