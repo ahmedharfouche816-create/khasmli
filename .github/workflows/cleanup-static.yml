@@ -1,0 +1,27 @@
+name: حذف صفحات المنتجات الثابتة
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup-static.yml'
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: حذف الملفات
+        run: |
+          git config user.name "khasmli-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git rm -q --ignore-unmatch -- 'product-*.html' 'sitemap-products (2).xml'
+          if [ -z "$(git status --porcelain)" ]; then echo "nothing to delete"; exit 0; fi
+          git status --porcelain | wc -l
+          git commit -m "حذف صفحات المنتجات الثابتة"
+          for i in 1 2 3 4; do
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort || true; sleep 5; continue; }
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            sleep 5
+          done
+          exit 1
