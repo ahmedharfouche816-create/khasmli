@@ -61,6 +61,39 @@ function renderProduct(id, row) {
   return page(title, head, body);
 }
 
+/* داتا الريبو الجاهزة: data/top.json فيه أول 48 منتج اللي الرئيسية بترسمهم فورًا.
+   مفيهوش id ظاهر، بس اللينك جوّاه فيه /item/<id>.html. بنستخدمه عشان صفحات
+   المنتجات دي تشتغل من غير D1 خالص حتى قبل ما الشرائح الكاملة تتولد. */
+function idFromUrl(u) {
+  let s = String(u || '');
+  for (let i = 0; i < 3; i++) {           // اللينك متشفّر مرتين
+    try { const d = decodeURIComponent(s); if (d === s) break; s = d; } catch (e) { break; }
+  }
+  const m = s.match(/item\/(\d{6,})\.html/i);
+  return m ? m[1] : '';
+}
+
+async function fromTopJson(env, id) {
+  if (!env || !env.ASSETS) return null;
+  try {
+    const r = await env.ASSETS.fetch(new Request(SITE + '/data/top.json'));
+    if (!r.ok) return null;
+    const j = await r.json();
+    const items = (j && j.items) || [];
+    for (const it of items) {
+      if (idFromUrl(it.u) === id) {
+        const p = Number(it.p || 0), o = Number(it.o || 0);
+        return {
+          t: it.t || '', ty: '', c: it.c || '',
+          p, o, d: o > p ? Math.round((1 - p / o) * 100) : 0,
+          i: it.i || '', u: it.u || ''
+        };
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
 async function fromShard(env, id) {
   if (!env || !env.ASSETS) return null;
   const key = id.slice(-3).padStart(3, '0');
@@ -87,7 +120,8 @@ export async function onRequestGet({ params, request, env }) {
     return res;
   };
 
-  const row = await fromShard(env, id);
+  let row = await fromShard(env, id);
+  if (!row) row = await fromTopJson(env, id);
   if (row) return store(renderProduct(id, row));
 
   let res = null;
