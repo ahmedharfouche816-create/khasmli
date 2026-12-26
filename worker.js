@@ -318,6 +318,9 @@ async function dispatchSync(env) {
 
 /* ===== كتالوج D1: البحث والتصفح والمنتجات المميزة ===== */
 const PAGE_SIZE = 24;
+/* سقف عمق التصفح: الوركر بيستخدم OFFSET، فكل صفحة بتكلّف (page*24 + 24) صف مقروء.
+   من غير سقف، أي زاحف بيلف على /browse?page=N بيكلّف ملايين الصفوف. 40 صفحة = 960 منتج. */
+const MAX_BROWSE_PAGE = 40;
 
 function rowOut(r) {
   return { id: r.id, t: r.title, ty: r.type, c: r.cat, p: r.price, o: r.old, d: r.disc, i: r.img, u: r.url };
@@ -864,6 +867,13 @@ export default {
       }
     }
 
+    if (url.pathname === '/browse') {
+      const pg = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10) || 0);
+      if (pg > MAX_BROWSE_PAGE) {
+        return new Response(JSON.stringify({ error: 'page_out_of_range', page: pg, max_page: MAX_BROWSE_PAGE }), { status: 404, headers: CORS });
+      }
+    }
+
     if (url.pathname === '/search' || url.pathname === '/browse') {
       const ttl = ttlUntilNextSync();
       /* مفتاح واحد لكل صيغة من نفس البحث: الحروف الكبيرة والصغيرة وترتيب
@@ -875,6 +885,13 @@ export default {
       });
       norm.sort();
       const key = 'read:' + url.pathname + '?' + norm.join('&');
+      /* كاش الحافة كمان: مفتاحه الـURL المطبّع بس (مش بيختلف بالـuser agent)،
+         فالزاحف والزائر بياخدوا نفس النسخة، وإعادة الزيارة بتكلّف صفر صفوف. */
+      const edgeKey = new Request('https://edge.internal' + url.pathname + '?' + norm.join('&'), { method: 'GET' });
+      try {
+        const edgeHit = await caches.default.match(edgeKey);
+        if (edgeHit) return edgeHit;
+      } catch (e) {}
       try {
         const data = await cachedJSON(env, ctx, key, ttl, async () => {
           /* الفهرس الأول؛ لو مش موجود أو فشل بنرجع للمسح القديم */
@@ -886,7 +903,9 @@ export default {
           }
           return catalogQuery(env, url);
         });
-        return new Response(JSON.stringify(data), { headers: CORS });
+        const out = new Response(JSON.stringify(data), { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
+        if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(edgeKey, out.clone()).catch(() => {}));
+        return out;
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
     }
 
