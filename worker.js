@@ -645,6 +645,36 @@ async function idxMeta(env) {
   return meta;
 }
 
+/* بطاقات العرض من الفهرس: نفس تقسيم سكربت البناء (512 شظية بالـid) */
+function idxHashId(id) {
+  let h = 0;
+  const t = String(id);
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return h % (IDX_MEM.meta && IDX_MEM.meta.disp ? IDX_MEM.meta.disp : 512);
+}
+
+async function idxDisplay(env, ids) {
+  const keys = [];
+  const seen = new Set();
+  for (let i = 0; i < ids.length; i++) {
+    const k = 'pd' + idxHashId(ids[i]);
+    if (!seen.has(k)) { seen.add(k); keys.push(k); }
+  }
+  const out = new Map();
+  const texts = await Promise.all(keys.map((k) => idxShard(env, k).catch(() => null)));
+  for (let i = 0; i < keys.length; i++) {
+    if (!texts[i]) continue;
+    let m = null;
+    try { m = JSON.parse(texts[i]); } catch (e) { m = null; }
+    if (!m) continue;
+    for (let j = 0; j < ids.length; j++) {
+      const d = m[ids[j]];
+      if (d) out.set(ids[j], d);
+    }
+  }
+  return out;
+}
+
 async function idxShard(env, sh) {
   if (IDX_MEM.shards.has(sh)) return IDX_MEM.shards.get(sh);
   let text = null;
@@ -774,13 +804,28 @@ async function indexSearch(env, url) {
     for (let i = 0; i < andMaps.length; i++) if (andMaps[i].has(id)) m++;
     const ph = phMap.has(id) ? 1 : 0;
     const pos = posMap.has(id) ? posMap.get(id).pos : 9999;
-    list.push({ id, tier: ph ? 3 : (m === andTerms.length ? 2 : 1), pos, disc: rec.disc, price: rec.price, rid: rec.rid });
+    list.push({ id, tier: ph ? 3 : (m === andTerms.length ? 2 : 1), pos, disc: rec.disc, price: rec.price, rid: rec.rid, c: rec.cat, y: rec.type });
   }
   list.sort((a, b) => (b.tier - a.tier) || (Math.trunc(a.pos / 25) - Math.trunc(b.pos / 25)) ||
     (sortPrice ? a.price - b.price : b.disc - a.disc) || (a.rid - b.rid));
 
   const slice = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
   if (!slice.length) return { took_ms: Date.now() - t0, page, count: 0, tier: 0, products: [], src: 'index' };
+  /* لو الفهرس فيه بطاقات العرض، مفيش أي قراءة من D1 وقت البحث */
+  if (meta.disp) {
+    const dispMap = await idxDisplay(env, slice.map((x) => x.id));
+    const cards = [];
+    for (let i = 0; i < slice.length; i++) {
+      const d = dispMap.get(slice[i].id);
+      if (!d) continue;
+      cards.push({ id: slice[i].id, t: d[0], ty: d[1], c: d[2], p: d[3], o: d[4], d: d[5], i: d[6], u: d[7] });
+    }
+    if (cards.length === slice.length) {
+      return { took_ms: Date.now() - t0, page, count: cards.length, tier: slice[0].tier, products: cards, src: 'index' };
+    }
+    /* بطاقة ناقصة معناها الفهرس قديم أو البناء ناقص: بنكمّل من D1 ونقولها */
+    IDX_REASON = 'disp_missing';
+  }
   const marks = slice.map((x, i) => '?' + (i + 1)).join(',');
   let rs;
   try {
@@ -795,29 +840,9 @@ async function indexSearch(env, url) {
     const row = byId.get(slice[i].id);
     if (row) products.push(rowOut(row));
   }
-  return { took_ms: Date.now() - t0, page, count: products.length, tier: slice[0].tier, products, src: 'index' };
-}
-
-
-/* ===== بلوكات التصفح الجاهزة =====
-   الجوب الليلي بيكتب بلوكات في KV (480 منتج = 20 صفحة في بلوك واحد)،
-   فزيارة صفحة تصفح = قراءة بلوك واحد بدل استعلام D1 بـOFFSET.
-   لو البلوك مش موجود (لسه ما اتبناش) بنرجع لـD1 زي النهاردة بالظبط،
-   والهيدر X-Src بيقول الحقيقة: block ولا d1. */
-const BLOCK_PAGES = 20;
-async function blockBrowse(env, page, cat, type) {
-  const bi = Math.floor(page / BLOCK_PAGES);
-  const off = (page % BLOCK_PAGES) * PAGE_SIZE;
-  const key = 'blk:browse' + (cat ? ':cat=' + cat : '') + (type ? ':type=' + type : '') + ':' + bi;
-  let txt = null;
-  try { txt = await env.CLICKS.get(key); } catch (e) { return null; }
-  if (!txt) return null;
-  let arr = null;
-  try { arr = JSON.parse(txt); } catch (e) { return null; }
-  if (!Array.isArray(arr) || !arr.length) return null;
-  const slice = arr.slice(off, off + PAGE_SIZE);
-  if (!slice.length) return null;
-  return { took_ms: 0, page, count: slice.length, tier: 0, products: slice, src: 'block' };
+  const out = { took_ms: Date.now() - t0, page, count: products.length, tier: slice[0].tier, products, src: 'index' };
+  if (IDX_REASON === 'disp_missing') out.fallback = 'disp_missing';
+  return out;
 }
 
 export default {
@@ -912,12 +937,6 @@ export default {
       if (pg > MAX_BROWSE_PAGE) {
         return new Response(JSON.stringify({ error: 'page_out_of_range', page: pg, max_page: MAX_BROWSE_PAGE }), { status: 404, headers: CORS });
       }
-      if (!url.searchParams.get('q')) {
-        const blk = await blockBrowse(env, pg, url.searchParams.get('cat'), url.searchParams.get('type'));
-        if (blk) {
-          return new Response(JSON.stringify(blk), { headers: { ...CORS, 'X-Src': 'block', 'Cache-Control': 'public, max-age=21600' } });
-        }
-      }
     }
 
     if (url.pathname === '/search' || url.pathname === '/browse') {
@@ -952,7 +971,7 @@ export default {
           }
           return catalogQuery(env, url);
         });
-        const out = new Response(JSON.stringify(data), { headers: { ...CORS, 'X-Src': (data && data.src) || 'd1', 'Cache-Control': 'public, max-age=21600' } });
+        const out = new Response(JSON.stringify(data), { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
         if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(edgeKey, out.clone()).catch(() => {}));
         return out;
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
