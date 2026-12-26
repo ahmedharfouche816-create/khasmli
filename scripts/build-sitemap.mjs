@@ -2,7 +2,7 @@
 // السبب: الوركر بيقرا بـOFFSET، فصفحة فهرس عميقة كانت بتكلّف ملايين الصفوف.
 // هنا بنقرا الكتالوج مرة واحدة في اليوم، والزيارة بعد كده مش بتلمس D1 خالص.
 // مفيش أي كتابة في D1.
-import { writeFileSync, mkdirSync, rmSync, readdirSync, unlinkSync } from 'node:fs';
+import { writeFileSync, mkdirSync, rmSync, readdirSync, unlinkSync, existsSync, readFileSync } from 'node:fs';
 
 const TOKEN = process.env.CF_API_TOKEN;
 const ACCT = process.env.CF_ACCOUNT_ID;
@@ -25,6 +25,25 @@ async function q(sql, params) {
   const first = (j.result && j.result[0]) || {};
   if (first.success === false) throw new Error('d1 query failed: ' + JSON.stringify(first).slice(0, 300));
   return first.results || [];
+}
+
+/* ---------- 0) تخطي البناء لو الكتالوج ما اتغيرش ----------
+   data/index.json فيه بصمة updated بيكتبها السينك. لو نفس بصمة آخر بناء ناجح،
+   مفيش داعي نقرا D1 خالص: الجوب بيخرج بـ0 صفوف. FORCE=1 بيتخطى البوابة. */
+const STAMP_FILE = 'sm/stamp.txt';
+function catalogueStamp() {
+  try {
+    const j = JSON.parse(readFileSync('data/index.json', 'utf8'));
+    return String(j.updated || '') + '|' + String(j.total || '');
+  } catch (e) { return ''; }
+}
+const stamp = catalogueStamp();
+if (process.env.FORCE !== '1' && stamp && existsSync(STAMP_FILE) && existsSync('sm/index.xml') && existsSync('all.html') && existsSync('pdata')) {
+  const prev = readFileSync(STAMP_FILE, 'utf8').trim();
+  if (prev === stamp) {
+    console.log('catalogue stamp unchanged (' + stamp + ') — nothing to build, zero rows read');
+    process.exit(0);
+  }
 }
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -144,6 +163,7 @@ for (const [key, obj] of shards) writeFileSync('pdata/' + key + '.json', JSON.st
 const shardCount = shards.size;
 console.log('shards', shardCount, 'products', allRows.length);
 
+writeFileSync(STAMP_FILE, stamp + '\n');
 writeFileSync('sm/summary.json', JSON.stringify({
   generated_at: new Date().toISOString(), source: 'meta.keep_*',
   keep_ids: ids.length, catalogue, sitemap_chunks: parts.length,
