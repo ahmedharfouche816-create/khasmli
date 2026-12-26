@@ -24,6 +24,15 @@ const shardOf = (w) => okCh(String(w[0] || '').toLowerCase()) + okCh(String(w[1]
 /* كل كلمات نفس الحرفين بيفضلوا في نفس الدلو، فمطابقة البداية ما بتتقطعش.
    الدلاء بتتعبّى لحد ميجا، عشان سحب دلو واحد يفضل رخيص وسريع. */
 const BUCKET_BYTES = 1024 * 1024;
+/* بطاقات العرض: عشان البحث ما يحتاجش D1 خالص وقت الزيارة. مقسّمة 512 شظية
+   بالـid، والبحث بيجيب شظايا الـ24 نتيجة بس. */
+const DISP_SHARDS = 512;
+const hashId = (id) => {
+  let h = 0;
+  const s = String(id);
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h % DISP_SHARDS;
+};
 const norm = (tnorm) => ' ' + String(tnorm || '').replace(/['\u2019]/g, '').replace(/[\t\r\n]+/g, ' ') + ' ';
 
 function firstPos(normText) {
@@ -72,8 +81,13 @@ export function buildShards(rows, stamp) {
     if (!list) { list = []; bucket.set(key, list); }
     list.push(post);
   };
+  const disp = new Map();
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r];
+    disp.set(row.id, [String(row.title == null ? '' : row.title), String(row.type == null ? '' : row.type),
+      String(row.cat == null ? '' : row.cat), String(row.price == null ? '' : row.price),
+      String(row.old == null ? '' : row.old), String(row.disc == null ? '' : row.disc),
+      String(row.img == null ? '' : row.img), String(row.url == null ? '' : row.url)]);
     const text = norm(row.tnorm);
     const first = firstPos(text);
     if (!first.size) continue;
@@ -92,6 +106,14 @@ export function buildShards(rows, stamp) {
       const b = seq[i + 1];
       if (!a || !b || a.length > 80 || b.length > 80) continue;
       push('\u0001' + a + ' ' + b, row.id + '~0' + tail);
+    }
+    /* ثلاثيات: عشان عبارة من تلات كلمات تتطابق بالظبط زي SQL من غير مسح */
+    for (let i = 0; i + 2 < seq.length; i++) {
+      const a = seq[i];
+      const b = seq[i + 1];
+      const c = seq[i + 2];
+      if (!a || !b || !c || a.length > 80 || b.length > 80 || c.length > 80) continue;
+      push('\u0002' + a + ' ' + b + ' ' + c, row.id + '~0' + tail);
     }
   }
   /* تعبئة: بندخل مجموعات الحرفين بالترتيب في دلاء بحجم ميجا كحد أقصى */
@@ -122,7 +144,19 @@ export function buildShards(rows, stamp) {
     map[pf] = bucketIdx;
   }
   flush();
-  const meta = { v: Date.now(), stamp: String(stamp || ''), rows: rows.length, cats, types, buckets: out.size, map, bytes };
+  const dsh = new Map();
+  for (const ent of disp) {
+    const h = hashId(ent[0]);
+    let m = dsh.get(h);
+    if (!m) { m = {}; dsh.set(h, m); }
+    m[ent[0]] = ent[1];
+  }
+  for (const ent of dsh) {
+    const text = JSON.stringify(ent[1]);
+    out.set('pd' + ent[0], text);
+    bytes += text.length;
+  }
+  const meta = { v: Date.now(), disp: DISP_SHARDS, stamp: String(stamp || ''), rows: rows.length, cats, types, buckets: out.size, map, bytes, tri: true };
   return { shards: out, meta };
 }
 
