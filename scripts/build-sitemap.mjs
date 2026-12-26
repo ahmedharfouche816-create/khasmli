@@ -64,7 +64,7 @@ const products = new Map();
 for (let i = 0; i < ids.length; i += 300) {
   const batch = ids.slice(i, i + 300);
   const ph = batch.map(() => '?').join(',');
-  const rs = await q('SELECT id, title, price, img FROM products WHERE id IN (' + ph + ')', batch);
+  const rs = await q('SELECT id, title, type, cat, price, old, disc, img, url FROM products WHERE id IN (' + ph + ')', batch);
   for (const r of rs) products.set(String(r.id), r);
   if (i % 3000 === 0) console.log('rows', i, 'of', ids.length);
 }
@@ -109,8 +109,34 @@ for (let n = 1; n <= pages; n++) {
 }
 console.log('index pages', pages, 'products', ordered.length);
 
+/* ---------- 4) شرائح بيانات المنتجات ----------
+   عشان صفحة المنتج ماتلمسش D1 خالص وقت الزيارة: كل منتج من قائمة البقاء بيتكتب في شريحة
+   حسب آخر رقمين من الـid، والصفحة بتقرا الشريحة من ملفات الموقع نفسه. */
+rmSync('pdata', { recursive: true, force: true });
+mkdirSync('pdata', { recursive: true });
+const shards = new Map();
+for (const id of ordered) {
+  const r = products.get(id);
+  const key = id.slice(-2).padStart(2, '0');
+  if (!shards.has(key)) shards.set(key, {});
+  shards.get(key)[id] = {
+    t: r.title || '', ty: r.type || '', c: r.cat || '',
+    p: r.price == null ? null : Number(r.price),
+    o: r.old == null ? null : Number(r.old),
+    d: r.disc == null ? null : Number(r.disc),
+    i: r.img || '', u: r.url || ''
+  };
+}
+let shardCount = 0;
+for (const [key, obj] of shards) {
+  writeFileSync('pdata/' + key + '.json', JSON.stringify(obj));
+  shardCount++;
+}
+console.log('shards', shardCount, 'products', ordered.length);
+
+
 writeFileSync('sm/summary.json', JSON.stringify({
   generated_at: new Date().toISOString(), source: 'meta.keep_*',
   keep_ids: ids.length, catalogue, sitemap_chunks: parts.length,
-  index_pages: pages, index_products: ordered.length, per_page: PER_PAGE
+  index_pages: pages, index_products: ordered.length, per_page: PER_PAGE, shards: shardCount
 }, null, 2) + '\n');
