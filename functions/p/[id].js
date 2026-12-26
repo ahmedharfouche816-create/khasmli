@@ -1,6 +1,7 @@
 // صفحة منتج واحدة لكل المنتجات: /p/<id>
-// الـHTML بيتولد هنا على السيرفر من بيانات الوركر (صف واحد من D1)، فجوجل بيشوف
-// الاسم والسعر والوصف من غير جافاسكريبت. مفيش ملفات لكل منتج، ومفيش كتابة في D1.
+// البيانات بتيجي من شرائح JSON في الموقع نفسه (pdata/<آخر رقمين>.json) اللي بيتولدها
+// الجوب اليومي من قائمة البقاء — يعني صفر قراءة من D1 وقت الزيارة، وصفر 503 بسبب الحصة.
+// لو المنتج مش في قائمة البقاء، بنسأل الوركر مرة واحدة (صف واحد). لو الاتنين مش متاحين: 503.
 const UP = 'https://khasmli.ahmedharfouche816.workers.dev';
 const SITE = 'https://khasmli.pages.dev';
 const HDR = { 'content-type': 'text/html; charset=utf-8' };
@@ -15,48 +16,27 @@ function shell(title, head, body) {
     '<div style="max-width:880px;margin:0 auto;padding:20px 16px 40px">' + body + '</div></body></html>';
 }
 
-function page(title, head, body) {
-  return new Response(shell(title, head, body), { status: 200, headers: { ...HDR, 'cache-control': 'public, max-age=1800' } });
+function page(title, head, body, status) {
+  return new Response(shell(title, head, body), {
+    status: status || 200,
+    headers: { ...HDR, 'cache-control': 'public, max-age=1800' }
+  });
 }
 
 function busy() {
   return new Response(shell('الموقع مشغول — خصملي', '',
     '<h1>الموقع مشغول دلوقتي</h1><p>جرّب تاني بعد شوية.</p><p><a href="/">ارجع للرئيسية</a></p>'),
-    { status: 503, headers: { ...HDR, 'retry-after': '600', 'cache-control': 'no-store' } });
+    { status: 503, headers: { ...HDR, 'retry-after': '300', 'cache-control': 'no-store' } });
 }
 
-function card(a) {
-  const p = Number(a.p || 0);
-  return '<li><a href="/p/' + encodeURIComponent(a.id) + '">' + esc(a.t) + '</a> — ' + p.toFixed(2) + ' $</li>';
+function gone(alts) {
+  const cards = (alts || []).map((a) => '<li><a href="/p/' + encodeURIComponent(a.id) + '">' + esc(a.t) + '</a> — ' + Number(a.p || 0).toFixed(2) + ' $</li>').join('');
+  return page('المنتج مش متاح — خصملي', '<meta name="robots" content="noindex">',
+    '<h1>المنتج ده مش متاح دلوقتي</h1><p>يمكن نفد أو اتشال من المتجر. جرّب بدايل قريبة:</p><ul>' +
+    (cards || '<li><a href="/">كل المنتجات</a></li>') + '</ul>');
 }
 
-export async function onRequestGet({ params, request }) {
-  const id = String((params && params.id) || '').replace(/[^0-9]/g, '');
-  if (!id) return new Response(shell('مش موجود — خصملي', '', '<p><a href="/">الرئيسية</a></p>'), { status: 404, headers: HDR });
-
-  let res, row = null;
-  try {
-    res = await fetch(UP + '/product?id=' + id, { cf: { cacheEverything: true, cacheTtl: 1800 } });
-  } catch (e) { return busy(); }
-
-  if (res.status === 200) {
-    try { row = await res.json(); } catch (e) { return busy(); }
-  } else if (res.status !== 404) {
-    return busy();
-  }
-
-  // المنتج مش موجود في الخلاصة: صفحة 200 بتقول كده وبتقترح بدايل — مش 404
-  if (!row || !row.id) {
-    let alts = [];
-    try {
-      const f = await fetch(UP + '/featured', { cf: { cacheEverything: true, cacheTtl: 21600 } });
-      if (f.status === 200) { const j = await f.json(); alts = (j.products || []).slice(0, 6); }
-    } catch (e) {}
-    return page('المنتج مش متاح — خصملي', '<meta name="robots" content="noindex">',
-      '<h1>المنتج ده مش متاح دلوقتي</h1><p>يمكن نفد أو اتشال من المتجر. جرّب بدايل قريبة:</p><ul>' +
-      (alts.length ? alts.map(card).join('') : '<li><a href="/">كل المنتجات</a></li>') + '</ul>');
-  }
-
+function renderProduct(id, row) {
   const p = Number(row.p || 0), o = Number(row.o || 0), d = Math.round(Number(row.d || 0));
   const U = SITE + '/p/' + encodeURIComponent(id);
   const title = row.t + ' — ' + p.toFixed(2) + ' دولار | خصملي';
@@ -79,4 +59,54 @@ export async function onRequestGet({ params, request }) {
     '<p>السعر والخصم زي ما هما ظاهرين في صفحة المنتج على علي إكسبريس وقت آخر تحديث، وممكن يتغيروا. الشراء بيتم على علي إكسبريس.</p>' +
     '<p><a href="' + esc(row.u || '/') + '" rel="nofollow sponsored noopener">شوف السعر على علي إكسبريس</a></p>';
   return page(title, head, body);
+}
+
+async function fromShard(env, id) {
+  if (!env || !env.ASSETS) return null;
+  const key = id.slice(-2).padStart(2, '0');
+  try {
+    const r = await env.ASSETS.fetch(new Request(SITE + '/pdata/' + key + '.json'));
+    if (!r.ok) return null;
+    const all = await r.json();
+    return all && all[id] ? all[id] : null;
+  } catch (e) { return null; }
+}
+
+export async function onRequestGet({ params, request, env }) {
+  const id = String((params && params.id) || '').replace(/[^0-9]/g, '');
+  if (!id) return new Response(shell('مش موجود — خصملي', '', '<p><a href="/">الرئيسية</a></p>'), { status: 404, headers: HDR });
+
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const cacheKey = new Request(SITE + '/p/' + id, { method: 'GET' });
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+  }
+  const store = async (res) => {
+    if (cache) { try { await cache.put(cacheKey, res.clone()); } catch (e) {} }
+    return res;
+  };
+
+  const row = await fromShard(env, id);
+  if (row) return store(renderProduct(id, row));
+
+  let res = null;
+  try {
+    res = await fetch(UP + '/product?id=' + id, { cf: { cacheEverything: true, cacheTtl: 1800 } });
+  } catch (e) { return busy(); }
+
+  if (res.status === 200) {
+    let j = null;
+    try { j = await res.json(); } catch (e) { return busy(); }
+    if (j && j.id) return store(renderProduct(id, j));
+  } else if (res.status !== 404) {
+    return busy();
+  }
+
+  let alts = [];
+  try {
+    const f = await fetch(UP + '/featured', { cf: { cacheEverything: true, cacheTtl: 21600 } });
+    if (f.status === 200) { const j = await f.json(); alts = (j.products || []).slice(0, 6); }
+  } catch (e) {}
+  return store(gone(alts));
 }
