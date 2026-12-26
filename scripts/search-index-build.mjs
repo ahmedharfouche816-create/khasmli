@@ -11,6 +11,8 @@
  *
  * المفاتيح: sidx:<حرفين> لكل شظية + sidx:meta. مفيش أي كتابة على D1.
  */
+import { readFileSync } from 'node:fs';
+
 const ACC = process.env.CF_ACCOUNT_ID || '2bd5f92ced33c0bc0fd08a4c0501c702';
 const DB = process.env.CF_D1_DB || '3c5b9e43-409c-46f9-b885-5a4ca0b4ab7a';
 const NS = process.env.CF_KV_NS || '1aedee306be746a89fc48e7e40ae8482';
@@ -145,8 +147,32 @@ async function kvPut(key, value) {
   if (!res.ok) throw new Error('KV ' + key + ' ' + res.status + ' ' + (await res.text()).slice(0, 200));
 }
 
+async function kvGet(key) {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/storage/kv/namespaces/${NS}/values/${encodeURIComponent(key)}`, {
+    headers: { Authorization: `Bearer ${TOKEN}` }
+  });
+  if (!res.ok) return null;
+  return await res.text();
+}
+
 async function main() {
   const dry = process.argv.includes('--dry');
+  /* البصمة: من البيئة أو من ملف الكتالوج اللي المزامنة لسه كاتباه */
+  let stamp = process.env.CATALOG_STAMP || '';
+  if (!stamp) {
+    try { stamp = String(JSON.parse(readFileSync(new URL('../data/index.json', import.meta.url), 'utf8')).updated || ''); } catch (e) {}
+  }
+  /* لو الفهرس مبني على نفس البصمة، مفيش داعي نقرا الكتالوج تاني */
+  const cur = await kvGet('sidx:meta').catch(() => null);
+  if (cur && !dry) {
+    try {
+      const m = JSON.parse(cur);
+      if (m && m.stamp && stamp && String(m.stamp) === String(stamp) && !m.failed) {
+        console.log('up to date, stamp', stamp);
+        return;
+      }
+    } catch (e) {}
+  }
   const rows = [];
   let readRows = 0;
   let last = 0;
@@ -158,7 +184,6 @@ async function main() {
     if (r.rows.length < PAGE) break;
   }
   console.log('rows', rows.length, 'rows_read', readRows);
-  const stamp = process.env.CATALOG_STAMP || '';
   const { shards, meta } = buildShards(rows, stamp);
   console.log('shards', shards.size, 'bytes', meta.bytes, 'largest', Math.max(...Array.from(shards.values(), (v) => v.length)));
   if (dry) return;
