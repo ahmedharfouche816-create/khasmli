@@ -1,5 +1,8 @@
 name: خرائط الموقع
 on:
+  push:
+    paths:
+      - '.github/workflows/sitemap.yml'
   schedule:
     - cron: '40 2 * * *'
   workflow_dispatch:
