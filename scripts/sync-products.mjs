@@ -493,6 +493,26 @@ async function main() {
   }
 
   await writeOutput(diag);
+
+  /* بوابة التقرير: اللفة تبقى خضرا بس لو تقريرها النهارده اتكتب فعلًا.
+     اللي خلّانا نضيفها: لفة 26 ديسمبر كتبت 200 ألف صف في D1 وطلعت خضرا
+     وdata/index.json فضل بتاع اليوم اللي قبله، فمحدش شاف اللي حصل. */
+  try {
+    const chk = JSON.parse(readFileSync('data/index.json', 'utf8'));
+    const today = new Date().toISOString().slice(0, 10);
+    const stamp = String(chk.updated || '').slice(0, 10);
+    if (stamp !== today) {
+      console.error('تقرير اللفة مش مكتوب: data/index.json بتاريخ ' + stamp + ' والنهارده ' + today);
+      process.exit(3);
+    }
+    const d = chk.d1 || {};
+    console.log('  التقرير: mode=' + (d.mode || '?') + ' written=' + (d.written === undefined ? '?' : d.written) + ' pruned=' + (d.pruned === undefined ? '?' : d.pruned) + ' est=' + (d.est_rows_written === undefined ? '?' : d.est_rows_written) + ' failed=' + (d.failed || 'null'));
+    if (d.error || d.skipped) { console.error('D1 ما اشتغلتش: ' + (d.error || d.skipped)); process.exit(4); }
+    if (d.failed) { console.error('D1 وقفت في النص: ' + d.failed); process.exit(5); }
+  } catch (e) {
+    console.error('فحص التقرير فشل: ' + ((e && e.message) || e));
+    process.exit(6);
+  }
   console.log(`خلصنا. صفوف: ${total}`);
 }
 
