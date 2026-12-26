@@ -469,6 +469,7 @@ async function cachedJSON(env, ctx, key, ttlMs, producer) {
   if (hit && hit.savedAt && Date.now() - hit.savedAt < ttlMs && hit.data) return hit.data;
   try {
     const data = await producer();
+    if (data && data.__nocache) return data;
     if (ctx && ctx.waitUntil) {
       /* بنسيب النسخة في KV 30 يوم مش بس مدة الصلاحية: لو D1 وقع أو حدّ
          القراءات خلص، الزائر بياخد نسخة قديمة صح بدل صفحة خطأ */
@@ -560,6 +561,8 @@ function renderProductPage(pid, data) {
 const IDX_MAX_AGE = 26 * 3600 * 1000;
 const IDX_PAGE = 12000;
 const IDX_MEM = { meta: null, metaAt: 0, shards: new Map() };
+/* سبب آخر تراجع لمسار SQL — بيظهر في رد البحث عشان نشوفه في الأرقام */
+let IDX_REASON = '';
 
 /* مفتاح البحث = أول حرفين من الكلمة. كل كلمات نفس الحرفين في دلو واحد،
    والفهرس بيقولنا رقم الدلو، فالبحث بيسحب دلو واحد (ميجا كحد أقصى). */
@@ -629,12 +632,13 @@ async function idxLiveStamp() {
 async function idxMeta(env) {
   if (IDX_MEM.meta && Date.now() - IDX_MEM.metaAt < 60 * 1000) return IDX_MEM.meta;
   let meta = null;
-  try { meta = await env.CLICKS.get('sidx:meta', 'json'); } catch (e) { return null; }
-  if (!meta || !meta.v || meta.failed) return null;
-  if (Date.now() - meta.v > IDX_MAX_AGE) return null;
+  try { meta = await env.CLICKS.get('sidx:meta', 'json'); } catch (e) { IDX_MEM.why = 'kv_error'; return null; }
+  if (!meta || !meta.v) { IDX_MEM.why = 'no_meta'; return null; }
+  if (meta.failed) { IDX_MEM.why = 'build_failed'; return null; }
+  if (Date.now() - meta.v > IDX_MAX_AGE) { IDX_MEM.why = 'stale'; return null; }
   /* الفهرس لازم يكون مبني على نفس نسخة الكتالوج المعروضة دلوقتي */
   const live = await idxLiveStamp();
-  if (live && meta.stamp && String(meta.stamp) !== String(live)) return null;
+  if (live && meta.stamp && String(meta.stamp) !== String(live)) { IDX_MEM.why = 'stamp_mismatch'; return null; }
   IDX_MEM.meta = meta;
   IDX_MEM.metaAt = Date.now();
   IDX_MEM.shards = new Map();
@@ -689,7 +693,7 @@ async function indexSearch(env, url) {
   const posTerm = andTerms.length ? andTerms[andTerms.length - 1] : phrase;
 
   const meta = await idxMeta(env);
-  if (!meta) return null;
+  if (!meta) { IDX_REASON = IDX_MEM.why || 'no_index'; return null; }
 
   /* مطابقة العبارة: كلمة واحدة = مفتاح الكلمة، كلمتين = مفتاح الثنائية.
      تلات كلمات أو أكتر بترجع للمسح القديم (مفيش فهرس تلاتيات). */
@@ -697,11 +701,19 @@ async function indexSearch(env, url) {
   let phraseKey = null;
   if (phToks.length === 1) phraseKey = phToks[0];
   else if (phToks.length === 2) phraseKey = '\u0001' + phToks[0] + ' ' + phToks[1];
-  else return null;
+  else if (phToks.length === 3 && meta.tri) phraseKey = '\u0002' + phToks.join(' ');
+  else phraseKey = '\u0001' + phToks[0] + ' ' + phToks[1]; /* تقريب لحد أول بناء بثلاثيات */
 
-  /* كلمة من حرف واحد محتاجة كل شظايا الحرف ده — بنسيبها للمسح القديم */
+  /* كلمة من حرف واحد كانت بترجّعنا لمسح الجدول كله (96 ألف صف). مفيش فهرس
+     بيحل حرف واحد من غير ما يقرا نص الكتالوج، فبنرجّع نتيجة فاضية ونقول السبب
+     في الرد بدل ما ناكل حصة اليوم. */
   const allTerms = terms.concat(andTerms, [posTerm, phToks[0]]);
-  for (let i = 0; i < allTerms.length; i++) if (!allTerms[i] || allTerms[i].length < 2) return null;
+  for (let i = 0; i < allTerms.length; i++) {
+    if (!allTerms[i] || allTerms[i].length < 2) {
+      IDX_REASON = 'short_term';
+      return { took_ms: Date.now() - t0, page, count: 0, tier: 0, products: [], src: 'index', note: 'short_term' };
+    }
+  }
 
   const need = [];
   const seen = new Set();
@@ -768,16 +780,22 @@ async function indexSearch(env, url) {
     (sortPrice ? a.price - b.price : b.disc - a.disc) || (a.rid - b.rid));
 
   const slice = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
-  if (!slice.length) return { took_ms: Date.now() - t0, page, count: 0, tier: 0, products: [] };
+  if (!slice.length) return { took_ms: Date.now() - t0, page, count: 0, tier: 0, products: [], src: 'index' };
   const marks = slice.map((x, i) => '?' + (i + 1)).join(',');
-  const rs = await env.DB.prepare('SELECT * FROM products WHERE id IN (' + marks + ')').bind(...slice.map((x) => x.id)).all();
+  let rs;
+  try {
+    rs = await env.DB.prepare('SELECT * FROM products WHERE id IN (' + marks + ')').bind(...slice.map((x) => x.id)).all();
+  } catch (e) {
+    /* حصة D1 خلصت: بنرجّع فاضي بدل 500، ومن غير ما نخزّنه عشان يتجرب تاني */
+    return { took_ms: Date.now() - t0, page, count: 0, tier: 0, products: [], src: 'index', note: 'd1_limited', __nocache: true };
+  }
   const byId = new Map((rs.results || []).map((r) => [r.id, r]));
   const products = [];
   for (let i = 0; i < slice.length; i++) {
     const row = byId.get(slice[i].id);
     if (row) products.push(rowOut(row));
   }
-  return { took_ms: Date.now() - t0, page, count: products.length, tier: slice[0].tier, products };
+  return { took_ms: Date.now() - t0, page, count: products.length, tier: slice[0].tier, products, src: 'index' };
 }
 
 export default {
@@ -894,12 +912,15 @@ export default {
       } catch (e) {}
       try {
         const data = await cachedJSON(env, ctx, key, ttl, async () => {
-          /* الفهرس الأول؛ لو مش موجود أو فشل بنرجع للمسح القديم */
+          /* الفهرس الأول؛ لو مش موجود أو فشل بنرجع للمسح القديم وبنقول السبب */
           if (url.pathname === '/search') {
+            IDX_REASON = '';
             try {
               const out = await indexSearch(env, url);
               if (out) return out;
-            } catch (e) {}
+            } catch (e) { IDX_REASON = 'error:' + String((e && e.message) || e).slice(0, 60); }
+            const fb = await catalogQuery(env, url);
+            return Object.assign({}, fb, { src: 'sql', fallback: IDX_REASON || 'unknown' });
           }
           return catalogQuery(env, url);
         });
