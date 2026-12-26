@@ -441,7 +441,24 @@ function sectionSql(kind) {
 
 /* كاش القراءات: كل استعلام بيقرا الكتالوج كله (104 ألف صف)، والخطة المجانية
    بتسمح بحوالي 48 قراءة كاملة في اليوم. الكاش هنا هو الفرق بين متجر شغال ومتجر واقع. */
-const READ_TTL = { '/browse': 12 * 60 * 1000, '/search': 12 * 60 * 1000, '/product': 60 * 60 * 1000 };
+/* الكتالوج بيتحدث مرة واحدة في اليوم (المزامنة بتبدأ 00:00 UTC).
+   فبدل تي تي إل قصير بيخلّي نفس البحث يمسح الجدول كل شوية، بنخزّن النتيجة
+   لحد المزامنة الجاية + ساعة. النتيجة اللي الزائر بيشوفها هي نفسها اللي
+   كانت هتطلعله من نفس نسخة الكتالوج، فمفيش أي فرق في اللي بيتعرض. */
+function ttlUntilNextSync() {
+  const now = Date.now();
+  const next = Date.UTC(
+    new Date(now).getUTCFullYear(),
+    new Date(now).getUTCMonth(),
+    new Date(now).getUTCDate() + 1,
+    0, 0, 0, 0
+  );
+  return Math.max(60 * 1000, next - now + 60 * 60 * 1000);
+}
+const READ_TTL = { '/browse': ttlUntilNextSync(), '/search': ttlUntilNextSync(), '/product': ttlUntilNextSync() };
+
+const STALE_TTL = 30 * 24 * 3600;
+const RATE_MAX = 60; // بحث لكل IP في الساعة
 
 async function cachedJSON(env, ctx, key, ttlMs, producer) {
   let hit = null;
@@ -450,8 +467,9 @@ async function cachedJSON(env, ctx, key, ttlMs, producer) {
   try {
     const data = await producer();
     if (ctx && ctx.waitUntil) {
-      const ttl = Math.max(120, Math.ceil(ttlMs / 1000) + 60);
-      ctx.waitUntil(env.CLICKS.put(key, JSON.stringify({ savedAt: Date.now(), data }), { expirationTtl: ttl }).catch(() => {}));
+      /* بنسيب النسخة في KV 30 يوم مش بس مدة الصلاحية: لو D1 وقع أو حدّ
+         القراءات خلص، الزائر بياخد نسخة قديمة صح بدل صفحة خطأ */
+      ctx.waitUntil(env.CLICKS.put(key, JSON.stringify({ savedAt: Date.now(), data }), { expirationTtl: STALE_TTL }).catch(() => {}));
     }
     return data;
   } catch (e) {
@@ -526,6 +544,239 @@ function renderProductPage(pid, data) {
     '<div style="max-width:880px;margin:0 auto;padding:20px 16px 40px">' + body + '</div></body></html>';
 }
 
+/* ---------- فهرس البحث ----------
+   المشكلة: كل بحث بيعمل مسح على 104 ألف صف (5,481 لـ49,929 صف مقروء للبحث
+   الواحد)، والخطة المجانية بتسمح بـ5 مليون قراءة في اليوم، يعني حوالي 100
+   بحث بياكلوا اليوم كله.
+   الحل: الفهرس بيتحسب مرة في اليوم من الكتالوج نفسه (قراءة واحدة كاملة =
+   حوالي 2% من حصة اليوم)، وبيتخزن في KV على هيئة شظايا (shard) لكل حرف
+   أول من الكلمة. البحث بعد كده بيجيب شظية واحدة ويختار منها، وبيسأل D1 عن
+   الـ24 صف النهائيين بس.
+   الفهرس بيتعامل كنسخة من الكتالوج: لو مش موجود، أو أقدم من 26 ساعة، أو فشل
+   بناؤه، الوركر بيرجع لمسار SQL القديم. */
+const IDX_MAX_AGE = 26 * 3600 * 1000;
+const IDX_PAGE = 12000;
+const IDX_MEM = { meta: null, metaAt: 0, shards: new Map() };
+
+/* مفتاح البحث = أول حرفين من الكلمة. كل كلمات نفس الحرفين في دلو واحد،
+   والفهرس بيقولنا رقم الدلو، فالبحث بيسحب دلو واحد (ميجا كحد أقصى). */
+function idxShardOf(w) {
+  const ok = (c) => (/^[a-z0-9]$/.test(c) ? c : '_');
+  const t = String(w || '').toLowerCase();
+  return ok(t[0] || '') + ok(t[1] || '');
+}
+function idxClean(t) {
+  return String(t || '').replace(/[%_]/g, '').replace(/[\u2019'`]/g, '').replace(/\s+/g, ' ').trim();
+}
+function idxNorm(tnorm) {
+  return ' ' + String(tnorm || '').replace(/['\u2019]/g, '') + ' ';
+}
+/* أول موضع لكل كلمة جوه النص المطبَّع — نفس اللي instr بيطلعه في SQL */
+function idxWords(norm) {
+  const out = new Map();
+  const n = norm.length;
+  let i = 0;
+  while (i < n) {
+    if (norm[i] === ' ') { i++; continue; }
+    const start = i;
+    while (i < n && norm[i] !== ' ') i++;
+    const w = norm.slice(start, i);
+    /* نفس اللي instr بيرجعه: موضع المسافة اللي قبل الكلمة (1-based) = فهرس
+       أول حرف من الكلمة (0-based) جوه النص المطبَّع */
+    if (!out.has(w)) out.set(w, start);
+  }
+  return out;
+}
+
+/* ترتيب الكلمات زي ما هي في النص، بالتكرار — لازم للثنائيات:
+   كلمة متكررة في العنوان بتعمل ثنائيتين، والـMap بيدوّبها */
+function idxSeq(norm) {
+  const out = [];
+  const n = norm.length;
+  let i = 0;
+  while (i < n) {
+    if (norm[i] === ' ') { i++; continue; }
+    const start = i;
+    while (i < n && norm[i] !== ' ') i++;
+    out.push(norm.slice(start, i));
+  }
+  return out;
+}
+
+/* بصمة الكتالوج الحالية (data/index.json على الموقع). لو مش عارفينها
+   بنمشي على فحص العمر بس، عشان البحث ما يقفش لو الصفحة نفسها وقعت. */
+async function idxLiveStamp() {
+  const key = 'https://stamp.internal/index.json';
+  try {
+    const hit = await caches.default.match(new Request(key));
+    if (hit) return await hit.text();
+  } catch (e) {}
+  try {
+    const r = await fetch('https://khasmli.pages.dev/data/index.json?_=' + Math.floor(Date.now() / 600000));
+    if (!r.ok) return null;
+    const j = await r.json();
+    const st = String(j.updated || '');
+    try {
+      await caches.default.put(new Request(key), new Response(st, { headers: { 'Cache-Control': 'max-age=600' } }));
+    } catch (e) {}
+    return st;
+  } catch (e) { return null; }
+}
+
+async function idxMeta(env) {
+  if (IDX_MEM.meta && Date.now() - IDX_MEM.metaAt < 60 * 1000) return IDX_MEM.meta;
+  let meta = null;
+  try { meta = await env.CLICKS.get('sidx:meta', 'json'); } catch (e) { return null; }
+  if (!meta || !meta.v || meta.failed) return null;
+  if (Date.now() - meta.v > IDX_MAX_AGE) return null;
+  /* الفهرس لازم يكون مبني على نفس نسخة الكتالوج المعروضة دلوقتي */
+  const live = await idxLiveStamp();
+  if (live && meta.stamp && String(meta.stamp) !== String(live)) return null;
+  IDX_MEM.meta = meta;
+  IDX_MEM.metaAt = Date.now();
+  IDX_MEM.shards = new Map();
+  return meta;
+}
+
+async function idxShard(env, sh) {
+  if (IDX_MEM.shards.has(sh)) return IDX_MEM.shards.get(sh);
+  let text = null;
+  try { text = await env.CLICKS.get('sidx:' + sh); } catch (e) { return null; }
+  if (text == null) return null;
+  IDX_MEM.shards.set(sh, text);
+  return text;
+}
+
+/* كل السطور اللي كلمتها بتبدأ بالمدخل. بنلف على النص نفسه بـindexOf
+   بدل ما نقسمه لمصفوفة: الشظية حوالي ميجا، والتقسيم بياكل معالج أكتر من
+   اللي الخطة المجانية بتسمح بيه في الطلب الواحد. */
+function idxPrefixLines(text, term) {
+  const out = [];
+  const startOf = (s) => {
+    const t = text.indexOf('\t', s);
+    if (t < 0) return;
+    const e = text.indexOf('\n', s);
+    out.push(text.slice(t + 1, e < 0 ? text.length : e));
+  };
+  if (text.startsWith(term)) startOf(0);
+  const needle = '\n' + term;
+  let from = 0;
+  for (;;) {
+    const i = text.indexOf(needle, from);
+    if (i < 0) break;
+    startOf(i + 1);
+    from = i + 1;
+  }
+  return out;
+}
+
+/* بيرجّع null لو الفهرس مش متاح (وقتها بنرجع لـ SQL)، أو نتيجة البحث حتى لو فاضية */
+async function indexSearch(env, url) {
+  const t0 = Date.now();
+  const terms = url.searchParams.getAll('q').map((x) => idxClean(String(x || '').toLowerCase())).filter(Boolean).slice(0, 8);
+  if (!terms.length) return null;
+  const andIn = url.searchParams.getAll('and').map((x) => idxClean(String(x || '').toLowerCase())).filter(Boolean).slice(0, 4);
+  const phraseIn = idxClean(String(url.searchParams.get('phrase') || '').toLowerCase());
+  const type = url.searchParams.get('type');
+  const cat = url.searchParams.get('cat');
+  const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10) || 0);
+  const sortPrice = url.searchParams.get('sort') === 'price';
+  const phrase = phraseIn || (terms.length > 1 ? terms.join(' ') : terms[0]);
+  const andTerms = andIn.length ? andIn : terms.slice(0, 4);
+  const posTerm = andTerms.length ? andTerms[andTerms.length - 1] : phrase;
+
+  const meta = await idxMeta(env);
+  if (!meta) return null;
+
+  /* مطابقة العبارة: كلمة واحدة = مفتاح الكلمة، كلمتين = مفتاح الثنائية.
+     تلات كلمات أو أكتر بترجع للمسح القديم (مفيش فهرس تلاتيات). */
+  const phToks = phrase.split(' ').filter(Boolean);
+  let phraseKey = null;
+  if (phToks.length === 1) phraseKey = phToks[0];
+  else if (phToks.length === 2) phraseKey = '\u0001' + phToks[0] + ' ' + phToks[1];
+  else return null;
+
+  /* كلمة من حرف واحد محتاجة كل شظايا الحرف ده — بنسيبها للمسح القديم */
+  const allTerms = terms.concat(andTerms, [posTerm, phToks[0]]);
+  for (let i = 0; i < allTerms.length; i++) if (!allTerms[i] || allTerms[i].length < 2) return null;
+
+  const need = [];
+  const seen = new Set();
+  const addTerm = (key, word) => {
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    need.push({ key, shard: idxShardOf(word) });
+  };
+  terms.forEach((t) => addTerm(t, t));
+  andTerms.forEach((t) => addTerm(t, t));
+  addTerm(posTerm, posTerm);
+  addTerm(phraseKey, phToks[0]);
+
+  const linesOf = new Map();
+  const post = new Map();
+  for (let i = 0; i < need.length; i++) {
+    const term = need[i].key;
+    const sh = need[i].shard;
+    const bucket = meta.map && meta.map[sh];
+    if (bucket == null) {
+      /* مفيش كلمة بتبدأ بالحرفين دول — مش إن الفهرس ناقص */
+      post.set(term, new Map());
+      continue;
+    }
+    if (!linesOf.has(bucket)) linesOf.set(bucket, await idxShard(env, 'b' + bucket));
+    const m = new Map();
+    const blocks = idxPrefixLines(linesOf.get(bucket) || '', term);
+    for (let b = 0; b < blocks.length; b++) {
+      const parts = blocks[b].split(',');
+      for (let k = 0; k < parts.length; k++) {
+        const f = parts[k].split('~');
+        const id = f[0];
+        const pos = +f[1];
+        const cur = m.get(id);
+        if (!cur) m.set(id, { pos, disc: +f[2], price: +f[3], cat: +f[4], type: +f[5], rid: +f[6] });
+        else if (pos < cur.pos) cur.pos = pos;
+      }
+    }
+    post.set(term, m);
+  }
+
+  const anyMap = new Map();
+  for (let i = 0; i < terms.length; i++) {
+    const m = post.get(terms[i]);
+    for (const ent of m) if (!anyMap.has(ent[0])) anyMap.set(ent[0], ent[1]);
+  }
+  const phMap = post.get(phraseKey) || new Map();
+  const posMap = post.get(posTerm) || new Map();
+  const andMaps = andTerms.map((t) => post.get(t) || new Map());
+
+  const list = [];
+  for (const ent of anyMap) {
+    const id = ent[0];
+    const rec = ent[1];
+    if (cat && meta.cats[rec.cat] !== cat) continue;
+    if (type && meta.types[rec.type] !== type) continue;
+    let m = 0;
+    for (let i = 0; i < andMaps.length; i++) if (andMaps[i].has(id)) m++;
+    const ph = phMap.has(id) ? 1 : 0;
+    const pos = posMap.has(id) ? posMap.get(id).pos : 9999;
+    list.push({ id, tier: ph ? 3 : (m === andTerms.length ? 2 : 1), pos, disc: rec.disc, price: rec.price, rid: rec.rid });
+  }
+  list.sort((a, b) => (b.tier - a.tier) || (Math.trunc(a.pos / 25) - Math.trunc(b.pos / 25)) ||
+    (sortPrice ? a.price - b.price : b.disc - a.disc) || (a.rid - b.rid));
+
+  const slice = list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  if (!slice.length) return { took_ms: Date.now() - t0, page, count: 0, tier: 0, products: [] };
+  const marks = slice.map((x, i) => '?' + (i + 1)).join(',');
+  const rs = await env.DB.prepare('SELECT * FROM products WHERE id IN (' + marks + ')').bind(...slice.map((x) => x.id)).all();
+  const byId = new Map((rs.results || []).map((r) => [r.id, r]));
+  const products = [];
+  for (let i = 0; i < slice.length; i++) {
+    const row = byId.get(slice[i].id);
+    if (row) products.push(rowOut(row));
+  }
+  return { took_ms: Date.now() - t0, page, count: products.length, tier: slice[0].tier, products };
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const cron = (event && event.cron) || '';
@@ -594,11 +845,47 @@ export default {
       }
     }
 
+    /* حد أقصى للبحث لكل IP: كل بحث بيلمس الجدول، ومسح واحد لكل زائر
+       بياكل حصة اليوم. 60 بحث في الساعة كفاية لإنسان وبتوقف الزاحف.
+       العدّاد في كاش الحافة (مش KV) عشان ما يستهلكش حصة الكتابة. */
+    if (url.pathname === '/search' && request.method === 'GET') {
+      const ip = request.headers.get('CF-Connecting-IP') || '';
+      if (ip) {
+        const bucket = 'https://ratelimit.internal/search/' + encodeURIComponent(ip) + '/' + Math.floor(Date.now() / 3600000);
+        let n = 0;
+        try {
+          const prev = await caches.default.match(new Request(bucket));
+          if (prev) n = parseInt(await prev.text(), 10) || 0;
+        } catch (e) {}
+        if (n >= RATE_MAX) {
+          return new Response(JSON.stringify({ error: 'rate_limited', retry_after: 3600 }), { status: 429, headers: CORS });
+        }
+        if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(new Request(bucket), new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=3600' } })).catch(() => {}));
+      }
+    }
+
     if (url.pathname === '/search' || url.pathname === '/browse') {
-      const ttl = READ_TTL[url.pathname] || 12 * 60 * 1000;
-      const key = 'read:' + url.pathname + '?' + url.searchParams.toString();
+      const ttl = ttlUntilNextSync();
+      /* مفتاح واحد لكل صيغة من نفس البحث: الحروف الكبيرة والصغيرة وترتيب
+         الكلمات ما يعملوش نسخة جديدة، عشان البحث المتكرر ياخد من الكاش */
+      const norm = [];
+      url.searchParams.forEach((v, k) => {
+        const val = String(v || '').trim().toLowerCase();
+        if (val) norm.push(k + '=' + val);
+      });
+      norm.sort();
+      const key = 'read:' + url.pathname + '?' + norm.join('&');
       try {
-        const data = await cachedJSON(env, ctx, key, ttl, () => catalogQuery(env, url));
+        const data = await cachedJSON(env, ctx, key, ttl, async () => {
+          /* الفهرس الأول؛ لو مش موجود أو فشل بنرجع للمسح القديم */
+          if (url.pathname === '/search') {
+            try {
+              const out = await indexSearch(env, url);
+              if (out) return out;
+            } catch (e) {}
+          }
+          return catalogQuery(env, url);
+        });
         return new Response(JSON.stringify(data), { headers: CORS });
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
     }
@@ -612,7 +899,7 @@ export default {
       const id = url.searchParams.get('id') || '';
       if (!id) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: CORS });
       try {
-        const data = await cachedJSON(env, ctx, 'prod:' + id, READ_TTL['/product'], async () => {
+        const data = await cachedJSON(env, ctx, 'prod:' + id, ttlUntilNextSync(), async () => {
           const r = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(id).first();
           return r ? rowOut(r) : { error: 'not found' };
         });
