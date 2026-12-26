@@ -56,10 +56,17 @@ export async function onRequestGet({ request, env }) {
   const seen = new Set();
   const rows = items.filter((p) => p && p.id && !seen.has(p.id) && seen.add(p.id)).slice(0, PER);
 
+  // آخر صفحة هي اللي بترجع أقل من 960 منتج — الرقم في data/index.json بيأخر يوم، فمش بنبني عليه
+  const isLast = rows.length < PER;
+  if (!rows.length && n > 1) {
+    return new Response(shell('مفيش صفحة كده — خصملي', '<meta name="robots" content="noindex">',
+      '<h1>مفيش منتجات في الصفحة دي</h1><p><a href="/all">ابدأ من الصفحة الأولى</a></p>'),
+      { status: 404, headers: HDR });
+  }
   const self = n === 1 ? SITE + '/all' : SITE + '/all?page=' + n;
   const prev = n > 1 ? (n === 2 ? SITE + '/all' : SITE + '/all?page=' + (n - 1)) : '';
-  const next = (pages ? n < pages : rows.length >= PER) ? SITE + '/all?page=' + (n + 1) : '';
-  const head = '<meta name="description" content="كل منتجات علي إكسبريس على خصملي، صفحة ' + n + ' من ' + (pages || '؟') + '، بالصور والأسعار.">' +
+  const next = isLast ? '' : SITE + '/all?page=' + (n + 1);
+  const head = '<meta name="description" content="كل منتجات علي إكسبريس على خصملي، صفحة ' + n + '، بالصور والأسعار.">' +
     '<link rel="canonical" href="' + esc(self) + '">' +
     (prev ? '<link rel="prev" href="' + esc(prev) + '">' : '') +
     (next ? '<link rel="next" href="' + esc(next) + '">' : '');
@@ -75,7 +82,7 @@ export async function onRequestGet({ request, env }) {
     '</nav>';
 
   const body = '<h1>كل المنتجات</h1>' +
-    '<p>صفحة ' + n + (pages ? ' من ' + pages : '') + ' · ' + rows.length + ' منتج</p>' +
+    '<p>صفحة ' + n + (isLast ? ' (الأخيرة)' : '') + ' · ' + rows.length + ' منتج</p>' +
     pager +
     (rows.length ? '<ul class="allgrid">' + cards + '</ul>' : '<p>مفيش منتجات في الصفحة دي. <a href="/all">ابدأ من الصفحة الأولى</a></p>') +
     pager +
