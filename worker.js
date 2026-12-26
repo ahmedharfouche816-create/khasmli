@@ -905,9 +905,21 @@ export default {
       if (!okKind || (kind === 'cat' && SEC_CATS.indexOf(cat) === -1)) {
         return new Response(JSON.stringify({ error: 'bad_request' }), { status: 400, headers: CORS });
       }
+      /* بلوك جاهز من KV (نفس اللي الجوب الليلي بيكتبه): صفر D1 */
+      try {
+        const secKey = kind === 'cat' ? 'blk:sec:cat=' + cat : 'blk:sec:' + kind;
+        const raw = await env.CLICKS.get(secKey);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length) {
+            return new Response(JSON.stringify({ kind, cat: cat || '', count: arr.length, products: arr, src: 'block' }),
+              { headers: { ...CORS, 'X-Src': 'block', 'Cache-Control': 'public, max-age=21600' } });
+          }
+        }
+      } catch (e) {}
       try {
         const data = await getSection(env, ctx, kind, cat);
-        return new Response(JSON.stringify(data), { headers: CORS });
+        return new Response(JSON.stringify(data), { headers: { ...CORS, 'X-Src': 'd1' } });
       } catch (e) {
         return new Response(JSON.stringify({ error: 'section_failed', detail: String(e && e.message || e).slice(0, 200) }), { status: 503, headers: CORS });
       }
