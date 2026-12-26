@@ -798,6 +798,28 @@ async function indexSearch(env, url) {
   return { took_ms: Date.now() - t0, page, count: products.length, tier: slice[0].tier, products, src: 'index' };
 }
 
+
+/* ===== بلوكات التصفح الجاهزة =====
+   الجوب الليلي بيكتب بلوكات في KV (480 منتج = 20 صفحة في بلوك واحد)،
+   فزيارة صفحة تصفح = قراءة بلوك واحد بدل استعلام D1 بـOFFSET.
+   لو البلوك مش موجود (لسه ما اتبناش) بنرجع لـD1 زي النهاردة بالظبط،
+   والهيدر X-Src بيقول الحقيقة: block ولا d1. */
+const BLOCK_PAGES = 20;
+async function blockBrowse(env, page, cat, type) {
+  const bi = Math.floor(page / BLOCK_PAGES);
+  const off = (page % BLOCK_PAGES) * PAGE_SIZE;
+  const key = 'blk:browse' + (cat ? ':cat=' + cat : '') + (type ? ':type=' + type : '') + ':' + bi;
+  let txt = null;
+  try { txt = await env.CLICKS.get(key); } catch (e) { return null; }
+  if (!txt) return null;
+  let arr = null;
+  try { arr = JSON.parse(txt); } catch (e) { return null; }
+  if (!Array.isArray(arr) || !arr.length) return null;
+  const slice = arr.slice(off, off + PAGE_SIZE);
+  if (!slice.length) return null;
+  return { took_ms: 0, page, count: slice.length, tier: 0, products: slice, src: 'block' };
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const cron = (event && event.cron) || '';
@@ -890,6 +912,12 @@ export default {
       if (pg > MAX_BROWSE_PAGE) {
         return new Response(JSON.stringify({ error: 'page_out_of_range', page: pg, max_page: MAX_BROWSE_PAGE }), { status: 404, headers: CORS });
       }
+      if (!url.searchParams.get('q')) {
+        const blk = await blockBrowse(env, pg, url.searchParams.get('cat'), url.searchParams.get('type'));
+        if (blk) {
+          return new Response(JSON.stringify(blk), { headers: { ...CORS, 'X-Src': 'block', 'Cache-Control': 'public, max-age=21600' } });
+        }
+      }
     }
 
     if (url.pathname === '/search' || url.pathname === '/browse') {
@@ -924,7 +952,7 @@ export default {
           }
           return catalogQuery(env, url);
         });
-        const out = new Response(JSON.stringify(data), { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
+        const out = new Response(JSON.stringify(data), { headers: { ...CORS, 'X-Src': (data && data.src) || 'd1', 'Cache-Control': 'public, max-age=21600' } });
         if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(edgeKey, out.clone()).catch(() => {}));
         return out;
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
