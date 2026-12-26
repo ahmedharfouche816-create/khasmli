@@ -1,5 +1,5 @@
 // صفحة منتج واحدة لكل المنتجات: /p/<id>
-// البيانات بتيجي من شرائح JSON في الموقع نفسه (pdata/<آخر رقمين>.json) اللي بيتولدها
+// البيانات بتيجي من شرائح JSON في الموقع نفسه (pdata/<آخر 3 أرقام>.json) اللي بيتولدها
 // الجوب اليومي من قائمة البقاء — يعني صفر قراءة من D1 وقت الزيارة، وصفر 503 بسبب الحصة.
 // لو المنتج مش في قائمة البقاء، بنسأل الوركر مرة واحدة (صف واحد). لو الاتنين مش متاحين: 503.
 const UP = 'https://khasmli.ahmedharfouche816.workers.dev';
@@ -63,7 +63,7 @@ function renderProduct(id, row) {
 
 async function fromShard(env, id) {
   if (!env || !env.ASSETS) return null;
-  const key = id.slice(-2).padStart(2, '0');
+  const key = id.slice(-3).padStart(3, '0');
   try {
     const r = await env.ASSETS.fetch(new Request(SITE + '/pdata/' + key + '.json'));
     if (!r.ok) return null;
