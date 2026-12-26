@@ -110,14 +110,27 @@ for (let n = 1; n <= pages; n++) {
 console.log('index pages', pages, 'products', ordered.length);
 
 /* ---------- 4) شرائح بيانات المنتجات ----------
-   عشان صفحة المنتج ماتلمسش D1 خالص وقت الزيارة: كل منتج من قائمة البقاء بيتكتب في شريحة
-   حسب آخر رقمين من الـid، والصفحة بتقرا الشريحة من ملفات الموقع نفسه. */
+   صفحة المنتج لازم ترد 200 من غير ما تلمس D1، حتى لرابط قديم مش في قائمة البقاء.
+   فبنكتب الكتالوج كله في شرائح حسب آخر 3 أرقام من الـid: كل شريحة ~116 منتج،
+   والزيارة بتقرا شريحة واحدة بس. المنتج اللي اتشال من الجدول مش هيكون في شريحة،
+   وساعتها الصفحة بتروح للوركر اللي بيرد 404 من غير ما يقرا صفوف، فبتطلع صفحة "مش متاح". */
+const allRows = [];
+let cursor = '';
+while (true) {
+  const batch = await q('SELECT id, title, type, cat, price, old, disc, img, url FROM products WHERE id > ? ORDER BY id LIMIT 5000', [cursor]);
+  if (!batch.length) break;
+  for (const r of batch) allRows.push(r);
+  cursor = String(batch[batch.length - 1].id);
+  if (allRows.length % 25000 === 0) console.log('catalogue rows', allRows.length);
+}
+console.log('catalogue rows read', allRows.length);
+
 rmSync('pdata', { recursive: true, force: true });
 mkdirSync('pdata', { recursive: true });
 const shards = new Map();
-for (const id of ordered) {
-  const r = products.get(id);
-  const key = id.slice(-2).padStart(2, '0');
+for (const r of allRows) {
+  const id = String(r.id);
+  const key = id.slice(-3).padStart(3, '0');
   if (!shards.has(key)) shards.set(key, {});
   shards.get(key)[id] = {
     t: r.title || '', ty: r.type || '', c: r.cat || '',
@@ -127,16 +140,12 @@ for (const id of ordered) {
     i: r.img || '', u: r.url || ''
   };
 }
-let shardCount = 0;
-for (const [key, obj] of shards) {
-  writeFileSync('pdata/' + key + '.json', JSON.stringify(obj));
-  shardCount++;
-}
-console.log('shards', shardCount, 'products', ordered.length);
-
+for (const [key, obj] of shards) writeFileSync('pdata/' + key + '.json', JSON.stringify(obj));
+const shardCount = shards.size;
+console.log('shards', shardCount, 'products', allRows.length);
 
 writeFileSync('sm/summary.json', JSON.stringify({
   generated_at: new Date().toISOString(), source: 'meta.keep_*',
   keep_ids: ids.length, catalogue, sitemap_chunks: parts.length,
-  index_pages: pages, index_products: ordered.length, per_page: PER_PAGE, shards: shardCount
+  index_pages: pages, index_products: ordered.length, per_page: PER_PAGE, shards: shardCount, shard_products: allRows.length
 }, null, 2) + '\n');
