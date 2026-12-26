@@ -1,0 +1,172 @@
+/**
+ * بناء فهرس البحث ورفعه على KV
+ *
+ * ليه مش جوه الوركر: الخطة المجانية في كلاودفلير بتدي 10 ملّي ثانية معالج
+ * للطلب الواحد، وبناء فهرس 104 ألف منتج بياخد ثواني. فالبناء بيتم هنا
+ * (Node، مفيش حد للوقت) والوركر بيقرا الفهرس بس.
+ *
+ * التشغيل:
+ *   CF_API_TOKEN=... node scripts/search-index-build.mjs            (بناء ورفع)
+ *   CF_API_TOKEN=... node scripts/search-index-build.mjs --dry       (بناء وقياس بس)
+ *
+ * المفاتيح: sidx:<حرفين> لكل شظية + sidx:meta. مفيش أي كتابة على D1.
+ */
+const ACC = process.env.CF_ACCOUNT_ID || '2bd5f92ced33c0bc0fd08a4c0501c702';
+const DB = process.env.CF_D1_DB || '3c5b9e43-409c-46f9-b885-5a4ca0b4ab7a';
+const NS = process.env.CF_KV_NS || '1aedee306be746a89fc48e7e40ae8482';
+const TOKEN = process.env.CF_API_TOKEN || '';
+const PAGE = 12000;
+
+const okCh = (c) => (/^[a-z0-9]$/.test(c) ? c : '_');
+const shardOf = (w) => okCh(String(w[0] || '').toLowerCase()) + okCh(String(w[1] || '').toLowerCase());
+/* كل كلمات نفس الحرفين بيفضلوا في نفس الدلو، فمطابقة البداية ما بتتقطعش.
+   الدلاء بتتعبّى لحد ميجا، عشان سحب دلو واحد يفضل رخيص وسريع. */
+const BUCKET_BYTES = 1024 * 1024;
+const norm = (tnorm) => ' ' + String(tnorm || '').replace(/['\u2019]/g, '').replace(/[\t\r\n]+/g, ' ') + ' ';
+
+function firstPos(normText) {
+  const out = new Map();
+  const n = normText.length;
+  let i = 0;
+  while (i < n) {
+    if (normText[i] === ' ') { i++; continue; }
+    const start = i;
+    while (i < n && normText[i] !== ' ') i++;
+    const w = normText.slice(start, i);
+    if (!out.has(w)) out.set(w, start);
+  }
+  return out;
+}
+
+function seqOf(normText) {
+  const out = [];
+  const n = normText.length;
+  let i = 0;
+  while (i < n) {
+    if (normText[i] === ' ') { i++; continue; }
+    const start = i;
+    while (i < n && normText[i] !== ' ') i++;
+    out.push(normText.slice(start, i));
+  }
+  return out;
+}
+
+export function buildShards(rows, stamp) {
+  const cats = [];
+  const types = [];
+  const catIx = new Map();
+  const typeIx = new Map();
+  const codeOf = (arr, map, v) => {
+    const k = String(v == null ? '' : v);
+    if (!map.has(k)) { map.set(k, arr.length); arr.push(k); }
+    return map.get(k);
+  };
+  const groups = new Map();
+  const push = (key, post) => {
+    const sh = shardOf(key.replace(/^\u0001/, ''));
+    let bucket = groups.get(sh);
+    if (!bucket) { bucket = new Map(); groups.set(sh, bucket); }
+    let list = bucket.get(key);
+    if (!list) { list = []; bucket.set(key, list); }
+    list.push(post);
+  };
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    const text = norm(row.tnorm);
+    const first = firstPos(text);
+    if (!first.size) continue;
+    const seq = seqOf(text);
+    const disc = Math.round(Number(row.disc) || 0);
+    const price = Number(row.price) || 0;
+    const tail = '~' + disc + '~' + price + '~' + codeOf(cats, catIx, row.cat) + '~' + codeOf(types, typeIx, row.type) + '~' + (row.rid == null ? 0 : row.rid);
+    for (const ent of first) {
+      if (!ent[0] || ent[0].length > 80) continue;
+      push(ent[0], row.id + '~' + ent[1] + tail);
+    }
+    /* ثنائيات الكلمات: مطابقة العبارة ("wrist watch") من غير ما نقرا العناوين.
+       المفتاح بيبدأ بحرف تحكم عشان ما يتلخبطش مع الكلمات العادية. */
+    for (let i = 0; i + 1 < seq.length; i++) {
+      const a = seq[i];
+      const b = seq[i + 1];
+      if (!a || !b || a.length > 80 || b.length > 80) continue;
+      push('\u0001' + a + ' ' + b, row.id + '~0' + tail);
+    }
+  }
+  /* تعبئة: بندخل مجموعات الحرفين بالترتيب في دلاء بحجم ميجا كحد أقصى */
+  const prefixes = Array.from(groups.keys()).sort();
+  const out = new Map();
+  const map = {};
+  let bytes = 0;
+  let bucketIdx = -1;
+  let bucketLines = [];
+  let bucketSize = 0;
+  const flush = () => {
+    if (!bucketLines.length) return;
+    const text = bucketLines.join('\n');
+    out.set('b' + bucketIdx, text);
+    bytes += text.length;
+    bucketLines = [];
+    bucketSize = 0;
+  };
+  for (const pf of prefixes) {
+    const g = groups.get(pf);
+    const keys = Array.from(g.keys()).sort();
+    const lines = keys.map((k) => k + '\t' + g.get(k).join(','));
+    let groupSize = 0;
+    for (const l of lines) groupSize += l.length + 1;
+    if (bucketIdx < 0 || bucketSize + groupSize > BUCKET_BYTES) { flush(); bucketIdx++; }
+    for (const l of lines) bucketLines.push(l);
+    bucketSize += groupSize;
+    map[pf] = bucketIdx;
+  }
+  flush();
+  const meta = { v: Date.now(), stamp: String(stamp || ''), rows: rows.length, cats, types, buckets: out.size, map, bytes };
+  return { shards: out, meta };
+}
+
+async function d1(sql, params) {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/d1/database/${DB}/query`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(params && params.length ? { sql, params } : { sql })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.success) throw new Error('D1 ' + res.status + ': ' + JSON.stringify(j.errors || j).slice(0, 300));
+  const r = (j.result || [])[0] || {};
+  return { rows: r.results || [], meta: r.meta || {} };
+}
+
+async function kvPut(key, value) {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/storage/kv/namespaces/${NS}/values/${encodeURIComponent(key)}`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'text/plain' },
+    body: value
+  });
+  if (!res.ok) throw new Error('KV ' + key + ' ' + res.status + ' ' + (await res.text()).slice(0, 200));
+}
+
+async function main() {
+  const dry = process.argv.includes('--dry');
+  const rows = [];
+  let readRows = 0;
+  let last = 0;
+  for (;;) {
+    const r = await d1('SELECT rowid AS rid,id,title,tnorm,type,cat,price,disc FROM products WHERE rowid > ? ORDER BY rowid LIMIT ?', [last, PAGE]);
+    for (const row of r.rows) rows.push(row);
+    readRows += r.meta.rows_read || r.rows.length;
+    if (r.rows.length) last = r.rows[r.rows.length - 1].rid;
+    if (r.rows.length < PAGE) break;
+  }
+  console.log('rows', rows.length, 'rows_read', readRows);
+  const stamp = process.env.CATALOG_STAMP || '';
+  const { shards, meta } = buildShards(rows, stamp);
+  console.log('shards', shards.size, 'bytes', meta.bytes, 'largest', Math.max(...Array.from(shards.values(), (v) => v.length)));
+  if (dry) return;
+  for (const [k, v] of shards) await kvPut('sidx:' + k, v);
+  await kvPut('sidx:meta', JSON.stringify(meta));
+  console.log('uploaded', shards.size + 1, 'keys, stamp', meta.stamp);
+}
+
+if (process.argv[1] && /search-index-build\.mjs$/.test(process.argv[1])) {
+  main().catch((e) => { console.error('FAILED', e.message); process.exit(1); });
+}
