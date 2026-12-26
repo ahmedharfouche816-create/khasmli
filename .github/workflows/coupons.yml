@@ -51,6 +51,15 @@ jobs:
           D1_MAX_WRITES: '99000'
         run: node --max-old-space-size=4096 scripts/sync-products.mjs
 
+      - name: بناء فهرس البحث ورفعه على KV
+        env:
+          # الفهرس على KV بتوكن KV مخصوص، والكتالوج من D1 بتوكن D1
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_D1_DB: ${{ secrets.CF_D1_DB }}
+        run: node --max-old-space-size=4096 scripts/search-index-build.mjs
+
       - name: حفظ الملفات لو اتغيرت
         run: |
           git config user.name "khasmli-bot"
