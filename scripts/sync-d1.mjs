@@ -25,7 +25,7 @@ const MIN_CATALOG = 1000; // تحت كده بنفترض إن السحب فشل: 
 const PRUNE_CAP = Number(process.env.D1_PRUNE_CAP || 20000); // سقف احتياطي للتقليم
 /* كل صف بنكتبه بيكلف حوالي 5 صفوف في حصة D1: الصف نفسه + فهرس FTS + فهارس الأعمدة.
    الحصة 100,000 صف في اليوم، فبنسيب 5% أمان وبنقيس التقليم على اللي فاضل فعليًا. */
-const ROW_COST = Number(process.env.D1_ROW_COST || 5);
+const ROW_COST = Number(process.env.D1_ROW_COST || 8);
 const DAILY_BUDGET = Number(process.env.D1_DAILY_BUDGET || 95000);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
