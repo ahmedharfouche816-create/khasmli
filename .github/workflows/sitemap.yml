@@ -34,6 +34,7 @@ jobs:
           git add -A sm
           git add -A all.html || true
           git add -A 'all-*.html' || true
+          git add -A pdata || true
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "خرائط الموقع وصفحات الفهرس من قائمة البقاء"
           for i in 1 2 3 4; do
