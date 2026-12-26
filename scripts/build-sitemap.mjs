@@ -10,7 +10,11 @@ const DB = process.env.CF_D1_DB;
 if (!TOKEN || !ACCT || !DB) { console.error('missing CF_API_TOKEN / CF_ACCOUNT_ID / CF_D1_DB'); process.exit(1); }
 
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCT}/d1/database/${DB}/query`;
+const KV_TOKEN = process.env.CF_KV_TOKEN;
+const KV_NS = process.env.CF_KV_NS || '1aedee306be746a89fc48e7e40ae8482';
+const KV_API = `https://api.cloudflare.com/client/v4/accounts/${ACCT}/storage/kv/namespaces/${KV_NS}/values/`;
 const CHUNK = 45000;
+const BLOCK = 480;   // 20 صفحة × 24 منتج
 const PER_PAGE = 960;
 const SITE = 'https://khasmli.pages.dev';
 
@@ -44,6 +48,16 @@ if (process.env.FORCE !== '1' && stamp && existsSync(STAMP_FILE) && existsSync('
     console.log('catalogue stamp unchanged (' + stamp + ') — nothing to build, zero rows read');
     process.exit(0);
   }
+}
+
+async function kvPut(key, value) {
+  if (!KV_TOKEN) throw new Error('missing CF_KV_TOKEN');
+  const r = await fetch(KV_API + encodeURIComponent(key), {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${KV_TOKEN}`, 'content-type': 'text/plain' },
+    body: value
+  });
+  if (!r.ok) throw new Error('kv put ' + key + ': ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -163,9 +177,52 @@ for (const [key, obj] of shards) writeFileSync('pdata/' + key + '.json', JSON.st
 const shardCount = shards.size;
 console.log('shards', shardCount, 'products', allRows.length);
 
+/* ---------- 5) بلوكات التصفح والأقسام في KV ---------- */
+const rowOf = (r) => ({
+  id: String(r.id), t: r.title || '', ty: r.type || '', c: r.cat || '',
+  p: r.price == null ? null : Number(r.price),
+  o: r.old == null ? null : Number(r.old),
+  d: r.disc == null ? null : Number(r.disc),
+  i: r.img || '', u: r.url || ''
+});
+
+const byDisc = allRows.slice().sort((a, b) => (Number(b.disc || 0) - Number(a.disc || 0)) || String(a.id).localeCompare(String(b.id)));
+const blocks = [];
+for (let i = 0; i < byDisc.length; i += BLOCK) {
+  blocks.push(['blk:browse:' + Math.floor(i / BLOCK), byDisc.slice(i, i + BLOCK).map(rowOf)]);
+}
+const cats = [...new Set(allRows.map((r) => String(r.cat || '')))].filter(Boolean);
+for (const c of cats) {
+  const rows = byDisc.filter((r) => String(r.cat || '') === c);
+  for (let i = 0; i < rows.length; i += BLOCK) {
+    blocks.push(['blk:browse:cat=' + c + ':' + Math.floor(i / BLOCK), rows.slice(i, i + BLOCK).map(rowOf)]);
+  }
+}
+const SEC_N = 300;
+const under5 = allRows.filter((r) => Number(r.price) > 0 && Number(r.price) < 5).sort((a, b) => Number(a.price) - Number(b.price)).slice(0, SEC_N);
+const save = allRows.filter((r) => Number(r.old) > Number(r.price)).sort((a, b) => (Number(b.old) - Number(b.price)) - (Number(a.old) - Number(a.price))).slice(0, SEC_N);
+blocks.push(['blk:sec:deals', byDisc.slice(0, SEC_N).map(rowOf)]);
+blocks.push(['blk:sec:under5', under5.map(rowOf)]);
+blocks.push(['blk:sec:save', save.map(rowOf)]);
+for (const c of cats) {
+  blocks.push(['blk:sec:cat=' + c, byDisc.filter((r) => String(r.cat || '') === c).slice(0, SEC_N).map(rowOf)]);
+}
+
+let written = 0, bytes = 0;
+for (let i = 0; i < blocks.length; i += 8) {
+  await Promise.all(blocks.slice(i, i + 8).map(async ([k, arr]) => {
+    const v = JSON.stringify(arr);
+    await kvPut(k, v);
+    written++; bytes += v.length;
+  }));
+  if (i % 80 === 0) console.log('blocks', i, 'of', blocks.length);
+}
+console.log('kv blocks written', written, 'bytes', bytes);
+await kvPut('blk:meta', JSON.stringify({ saved_at: new Date().toISOString(), stamp, blocks: written, bytes, block_size: BLOCK }));
+
 writeFileSync(STAMP_FILE, stamp + '\n');
 writeFileSync('sm/summary.json', JSON.stringify({
   generated_at: new Date().toISOString(), source: 'meta.keep_*',
   keep_ids: ids.length, catalogue, sitemap_chunks: parts.length,
-  index_pages: pages, index_products: ordered.length, per_page: PER_PAGE, shards: shardCount, shard_products: allRows.length
+  index_pages: pages, index_products: ordered.length, per_page: PER_PAGE, shards: shardCount, shard_products: allRows.length, kv_blocks: written, kv_bytes: bytes
 }, null, 2) + '\n');
