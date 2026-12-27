@@ -67,6 +67,9 @@ jobs:
         run: node --max-old-space-size=4096 scripts/sync-products.mjs
 
       - name: بناء فهرس البحث ورفعه على KV
+        # زيه زي المزامنة: الجدولة بس (أو force). لفة الـdispatch الساعة 00:00
+        # كانت هتبني الفهرس تاني في نفس الساعة وتضرب سقف KV.
+        if: github.event_name == 'schedule' || inputs.force == true
         env:
           # الفهرس على KV بتوكن KV مخصوص، والكتالوج من D1 بتوكن D1
           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
@@ -87,7 +90,8 @@ jobs:
       - name: حفظ الملفات لو اتغيرت
         # الكوميت بيمشي طول ما المزامنة نفسها نجحت، حتى لو فهرس KV فشل:
         # قبل كده فشل الفهرس كان بيمنع كتابة data/ خالص.
-        if: always() && steps.products.outcome == 'success'
+        # بيمشي كمان لما المزامنة تتخطى: لفة الـdispatch بتحدّث الكوبونات بس
+        if: always() && (steps.products.outcome == 'success' || steps.products.outcome == 'skipped')
         run: |
           git config user.name "khasmli-bot"
           git config user.email "bot@users.noreply.github.com"
