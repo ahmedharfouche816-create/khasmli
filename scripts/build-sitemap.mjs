@@ -94,12 +94,12 @@ console.log('sitemap files', parts.length, 'urls', ids.length);
 
 /* ---------- 3) صفحات الفهرس ---------- */
 const products = new Map();
-for (let i = 0; i < ids.length; i += 300) {
-  const batch = ids.slice(i, i + 300);
+for (let i = 0; i < ids.length; i += 90) {   // D1 بيسمح بعدد متغيّرات محدود في الاستعلام
+  const batch = ids.slice(i, i + 90);
   const ph = batch.map(() => '?').join(',');
   const rs = await q('SELECT id, title, type, cat, price, old, disc, img, url FROM products WHERE id IN (' + ph + ')', batch);
   for (const r of rs) products.set(String(r.id), r);
-  if (i % 3000 === 0) console.log('rows', i, 'of', ids.length);
+  if (i % 2700 === 0) console.log('rows', i, 'of', ids.length);
 }
 const ordered = ids.filter((id) => products.has(id));
 const pages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
