@@ -44,6 +44,11 @@ jobs:
 
       - name: سحب منتجات علي إكسبريس من الخلاصات
         id: products
+        # لفة الجدولة (00:00 UTC) هي اللي بتشتغل. أي dispatch من برّه — وكرون
+        # الوركر كل ساعة بيعمل واحد — بيتخطى، إلا لو اتشغّلت بإيدك بـ force.
+        # من غير الشرط ده كان بيحصل اتنين في نفس الدقيقة عند 00:00 وبيتخانقوا
+        # على نفس حصة الكتابة.
+        if: github.event_name == 'schedule' || inputs.force == true
         env:
           ADMITAD_FEED_URLS: ${{ secrets.ADMITAD_FEED_URLS }}
           FORCE: ${{ inputs.force }}
