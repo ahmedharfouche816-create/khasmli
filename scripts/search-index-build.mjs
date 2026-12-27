@@ -6,12 +6,8 @@
  * (Node، مفيش حد للوقت) والوركر بيقرا الفهرس بس.
  *
  * التشغيل:
- *   CF_KV_TOKEN=... CF_API_TOKEN=... node scripts/search-index-build.mjs            (بناء ورفع)
- *   CF_KV_TOKEN=... CF_API_TOKEN=... node scripts/search-index-build.mjs --dry       (بناء وقياس بس)
- *
- * التوكنين منفصلين وكل واحد بصلاحيته:
- *   CF_API_TOKEN = D1 Read ، قراءة كتالوج المنتجات بس
- *   CF_KV_TOKEN  = Workers KV Storage Edit، قراءة وكتابة الفهرس على KV بس
+ *   CF_API_TOKEN=... node scripts/search-index-build.mjs            (بناء ورفع)
+ *   CF_API_TOKEN=... node scripts/search-index-build.mjs --dry       (بناء وقياس بس)
  *
  * المفاتيح: sidx:<حرفين> لكل شظية + sidx:meta. مفيش أي كتابة على D1.
  */
@@ -20,8 +16,7 @@ import { readFileSync } from 'node:fs';
 const ACC = process.env.CF_ACCOUNT_ID || '2bd5f92ced33c0bc0fd08a4c0501c702';
 const DB = process.env.CF_D1_DB || '3c5b9e43-409c-46f9-b885-5a4ca0b4ab7a';
 const NS = process.env.CF_KV_NS || '1aedee306be746a89fc48e7e40ae8482';
-const D1_TOKEN = process.env.CF_API_TOKEN || '';   /* D1: قراءة الكتالوج */
-const KV_TOKEN = process.env.CF_KV_TOKEN || '';    /* KV: رفع الفهرس */
+const TOKEN = process.env.CF_API_TOKEN || '';
 const PAGE = 12000;
 
 const okCh = (c) => (/^[a-z0-9]$/.test(c) ? c : '_');
@@ -168,7 +163,7 @@ export function buildShards(rows, stamp) {
 async function d1(sql, params) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/d1/database/${DB}/query`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${D1_TOKEN}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(params && params.length ? { sql, params } : { sql })
   });
   const j = await res.json().catch(() => ({}));
@@ -180,7 +175,7 @@ async function d1(sql, params) {
 async function kvPut(key, value) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/storage/kv/namespaces/${NS}/values/${encodeURIComponent(key)}`, {
     method: 'PUT',
-    headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'text/plain' },
     body: value
   });
   if (!res.ok) throw new Error('KV ' + key + ' ' + res.status + ' ' + (await res.text()).slice(0, 200));
@@ -188,7 +183,7 @@ async function kvPut(key, value) {
 
 async function kvGet(key) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/storage/kv/namespaces/${NS}/values/${encodeURIComponent(key)}`, {
-    headers: { Authorization: `Bearer ${KV_TOKEN}` }
+    headers: { Authorization: `Bearer ${TOKEN}` }
   });
   if (!res.ok) return null;
   return await res.text();
@@ -196,7 +191,7 @@ async function kvGet(key) {
 
 async function main() {
   const dry = process.argv.includes('--dry');
-  if (!KV_TOKEN) throw new Error('CF_KV_TOKEN مش متظبط (Workers KV Storage Edit)');
+  const force = process.argv.includes('--force');
   /* البصمة: من البيئة أو من ملف الكتالوج اللي المزامنة لسه كاتباه */
   let stamp = process.env.CATALOG_STAMP || '';
   if (!stamp) {
@@ -204,7 +199,7 @@ async function main() {
   }
   /* لو الفهرس مبني على نفس البصمة، مفيش داعي نقرا الكتالوج تاني */
   const cur = await kvGet('sidx:meta').catch(() => null);
-  if (cur && !dry) {
+  if (cur && !dry && !force) {
     try {
       const m = JSON.parse(cur);
       if (m && m.stamp && stamp && String(m.stamp) === String(stamp) && !m.failed) {
@@ -213,12 +208,11 @@ async function main() {
       }
     } catch (e) {}
   }
-  if (!D1_TOKEN) throw new Error('CF_API_TOKEN مش متظبط (D1 Read)');
   const rows = [];
   let readRows = 0;
   let last = 0;
   for (;;) {
-    const r = await d1('SELECT rowid AS rid,id,title,tnorm,type,cat,price,disc FROM products WHERE rowid > ? ORDER BY rowid LIMIT ?', [last, PAGE]);
+    const r = await d1('SELECT rowid AS rid,id,title,tnorm,type,cat,price,old,disc,img,url FROM products WHERE rowid > ? ORDER BY rowid LIMIT ?', [last, PAGE]);
     for (const row of r.rows) rows.push(row);
     readRows += r.meta.rows_read || r.rows.length;
     if (r.rows.length) last = r.rows[r.rows.length - 1].rid;
