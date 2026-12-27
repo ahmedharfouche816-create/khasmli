@@ -68,16 +68,13 @@ async function metaSet(c, k, v) {
   await query(c, "INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", [k, String(v)]);
 }
 
+/* من غير تريجرز عن قصد: التريجرز كانت بتخلي كل كتابة تدفع صفوف زيادة في حصة
+   D1 (لفة 27 ديسمبر دفعت 177,855 صف بدل ~93,000)، ومفيش حاجة بتقرا products_fts
+   أصلًا: مفتاح fts_ready مش موجود في meta فالوركر بيمشي على LIKE.
+   لو رجّعت الفهرس للشغل، رجّع التريجرز معاه وحط fts_ready = '1'. */
 const DDL = [
   'CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)',
-  "CREATE VIRTUAL TABLE IF NOT EXISTS products_fts USING fts5(title, content='products', content_rowid='id', tokenize='trigram')",
-  'CREATE TRIGGER IF NOT EXISTS products_fts_ai AFTER INSERT ON products BEGIN ' +
-    'INSERT INTO products_fts(rowid,title) VALUES(new.id,new.title); END',
-  'CREATE TRIGGER IF NOT EXISTS products_fts_ad AFTER DELETE ON products BEGIN ' +
-    "INSERT INTO products_fts(products_fts,rowid,title) VALUES('delete',old.id,old.title); END",
-  'CREATE TRIGGER IF NOT EXISTS products_fts_au AFTER UPDATE ON products BEGIN ' +
-    "INSERT INTO products_fts(products_fts,rowid,title) VALUES('delete',old.id,old.title); " +
-    'INSERT INTO products_fts(rowid,title) VALUES(new.id,new.title); END'
+  "CREATE VIRTUAL TABLE IF NOT EXISTS products_fts USING fts5(title, content='products', content_rowid='id', tokenize='trigram')"
 ];
 
 export async function status() {
@@ -144,7 +141,9 @@ export async function build(opts = {}) {
     let integrity = 'ok';
     try { await query(c, "INSERT INTO products_fts(products_fts) VALUES('integrity-check')"); }
     catch (e) { integrity = String(e.message).slice(0, 200); }
-    if (integrity === 'ok') { await metaSet(c, 'fts_ready', '1'); done = true; }
+    /* الفهرس مبني بس مش متوصل بتريجرز، فمينفعش يبقى '1': الوركر كان هيستعمله
+       وهو مش محدّث. بنسجله '0' عن قصد. */
+    if (integrity === 'ok') { await metaSet(c, 'fts_ready', '0'); done = true; }
     return { built: after - before, integrity, ready: done, ms: Date.now() - t0 };
   }
   return { built: after - before, upto: end, remaining, ready: false, ms: Date.now() - t0 };
