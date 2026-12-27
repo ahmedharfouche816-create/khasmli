@@ -246,11 +246,12 @@ export async function syncD1(rows, opts = {}) {
     intake.length * COST_NEW + displaced.length * COST_DEL;
   const pruneRoom = Math.max(0, Math.floor((DAILY_BUDGET - estWriteRows) / COST_DEL) - displaced.length);
   if (pruneOn && feedOk) {
-    const staleSet = new Set(stale);
     const room = Math.min(PRUNE_CAP, pruneRoom, Math.max(0, maxWrites - todo.length - toDelete.length));
+    /* اللي خرج من الخلاصة هو أول اللي المفروض يمشي، فمش بنستثنيه من المسح.
+       الحماية الحقيقية هي القائمة: أي id فيها مش بيتلمس. */
     for (const id of existing.keys()) {
       if (pruneTargets.length >= room) break;
-      if (keep.ids.has(String(id)) || staleSet.has(id) || displacedSet.has(id)) continue;
+      if (keep.ids.has(String(id)) || displacedSet.has(id)) continue;
       pruneTargets.push(id);
     }
   }
@@ -288,6 +289,17 @@ export async function syncD1(rows, opts = {}) {
     for (const r of intake) keep.ids.add(String(r.id));
     for (const id of displaced) keep.ids.delete(String(id));
     for (const id of stale) keep.ids.delete(String(id));
+    /* لو اللي خرج من الخلاصة نزّل القائمة، بنكمّلها تاني قبل الحفظ: تحت 20,000
+       المحمّل بيعتبرها تالفة ويبنيها من الصفر. */
+    if (feedOk && keep.ids.size < TARGET_KEEP) {
+      const built2 = buildKeep(rows);
+      for (const id of built2.ids) {
+        if (keep.ids.size >= TARGET_KEEP) break;
+        if (keep.ids.has(id)) continue;
+        keep.ids.add(id);
+        refilled++;
+      }
+    }
     if (intake.length || stale.length || displaced.length || refilled) {
       const stmts = await saveKeep(dq, keep.ids, Object.assign({}, keep.meta, { updated_at: new Date().toISOString() }));
       const res = await applyBatch(c, stmts);
