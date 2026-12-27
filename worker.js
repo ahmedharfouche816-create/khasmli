@@ -983,7 +983,9 @@ export default {
           }
           return catalogQuery(env, url);
         });
-        const out = new Response(JSON.stringify(data), { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
+        /* X-Src بيقول مين جاوب: index (فهرس) أو sql (مسح الجدول) أو d1 للتصفح */
+        const srcTag = (data && data.src) ? data.src : (url.pathname === '/browse' ? 'd1' : 'sql');
+        const out = new Response(JSON.stringify(data), { headers: { ...CORS, 'X-Src': srcTag, 'Cache-Control': 'public, max-age=21600' } });
         if (ctx && ctx.waitUntil) ctx.waitUntil(caches.default.put(edgeKey, out.clone()).catch(() => {}));
         return out;
       } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: CORS }); }
