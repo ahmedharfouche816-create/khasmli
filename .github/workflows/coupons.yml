@@ -50,6 +50,9 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_D1_DB: ${{ secrets.CF_D1_DB }}
           D1_MAX_WRITES: '99000'
+          # مود التنضيف: بنكتب الجديد بس ونسيب تحديث الأسعار، عشان حصة اليوم
+          # كلها تروح في المسح. شيل السطر ده لما البركة تخلص.
+          D1_PURGE: '1'
         run: node --max-old-space-size=4096 scripts/sync-products.mjs
 
       - name: بناء فهرس البحث ورفعه على KV
