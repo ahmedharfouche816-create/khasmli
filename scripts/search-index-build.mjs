@@ -16,7 +16,9 @@ import { readFileSync } from 'node:fs';
 const ACC = process.env.CF_ACCOUNT_ID || '2bd5f92ced33c0bc0fd08a4c0501c702';
 const DB = process.env.CF_D1_DB || '3c5b9e43-409c-46f9-b885-5a4ca0b4ab7a';
 const NS = process.env.CF_KV_NS || '1aedee306be746a89fc48e7e40ae8482';
+/* توكنين: D1 للقراءة، وKV للكتابة (ممكن يكون نفس التوكن لو مفيش منفصل) */
 const TOKEN = process.env.CF_API_TOKEN || '';
+const KV_TOKEN = process.env.CF_KV_TOKEN || TOKEN;
 const PAGE = 12000;
 
 const okCh = (c) => (/^[a-z0-9]$/.test(c) ? c : '_');
@@ -175,7 +177,7 @@ async function d1(sql, params) {
 async function kvPut(key, value) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/storage/kv/namespaces/${NS}/values/${encodeURIComponent(key)}`, {
     method: 'PUT',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'text/plain' },
+    headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
     body: value
   });
   if (!res.ok) throw new Error('KV ' + key + ' ' + res.status + ' ' + (await res.text()).slice(0, 200));
@@ -183,7 +185,7 @@ async function kvPut(key, value) {
 
 async function kvGet(key) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACC}/storage/kv/namespaces/${NS}/values/${encodeURIComponent(key)}`, {
-    headers: { Authorization: `Bearer ${TOKEN}` }
+    headers: { Authorization: `Bearer ${KV_TOKEN}` }
   });
   if (!res.ok) return null;
   return await res.text();
