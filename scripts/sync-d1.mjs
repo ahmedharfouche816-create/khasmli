@@ -209,7 +209,23 @@ export async function syncD1(rows, opts = {}) {
     for (const id of existing.keys()) if (!seen.has(id)) stale.push(id);
   }
 
-  const plan = upsertsNew.concat(upsertsChanged, intake);
+  /* التعبئة بتحصل قبل حساب المسح عن قصد: اللي بيدخل القائمة الليلة مايتشالش
+     في نفس اللفة، والقائمة نفسها هي الأرضية اللي المسح بيقف عندها. */
+  let refilled = 0;
+  if (feedOk && keep.ids.size < TARGET_KEEP) {
+    const built = buildKeep(rows);
+    for (const id of built.ids) {
+      if (keep.ids.size >= TARGET_KEEP) break;
+      if (keep.ids.has(id)) continue;
+      keep.ids.add(id);
+      refilled++;
+    }
+  }
+
+  /* مود التنضيف: بنكتب الجديد بس ونسيب تحديث الأسعار، عشان حصة اليوم كلها
+     تروح في المسح. الأسعار بتفضل زي آخر مزامنة كاملة لحد ما المود يتقفل. */
+  const purge = String(process.env.D1_PURGE || '') === '1';
+  const plan = purge ? upsertsNew.concat(intake) : upsertsNew.concat(upsertsChanged, intake);
   const todo = plan.slice(0, maxWrites);
   /* وقت التقليم بنوقف مسح "اللي خرج من الخلاصة": التقليم بيمسحه على أي حال،
      ومسحه اليومي لوحده بياكل نص الحصة (14,428 صف × 5 = 72,000 صف). */
@@ -219,9 +235,16 @@ export async function syncD1(rows, opts = {}) {
   /* التقليم: بيتشغّل بس لو meta.prune_on = '1'، وبسقف في المرة الواحدة */
   const displacedSet = new Set(displaced);
   let pruneTargets = displaced.slice();
-  /* المقاس: اللي فاضل من حصة اليوم بعد الكتابة والتحديث، مقسوم على تكلفة الصف */
-  const estWriteRows = todo.length * ROW_COST + displaced.length * ROW_COST;
-  const pruneRoom = Math.max(0, Math.floor((DAILY_BUDGET - estWriteRows) / ROW_COST) - displaced.length);
+  /* التكلفة الحقيقية مش رقم واحد: المنتج الجديد بيكلف 6 صفوف (الصف + 5 فهارس)،
+     والتعديل على السعر بس 4 (الصف + 3 فهارس)، والمسح 6. اتقاست على لفة
+     27 ديسمبر بعد ما شلنا تريجرز FTS. */
+  const COST_NEW = Number(process.env.D1_COST_NEW || 6);
+  const COST_CHG = Number(process.env.D1_COST_CHG || 4);
+  const COST_DEL = Number(process.env.D1_COST_DEL || 6);
+  const estWriteRows = upsertsNew.length * COST_NEW +
+    (purge ? 0 : upsertsChanged.length * COST_CHG) +
+    intake.length * COST_NEW + displaced.length * COST_DEL;
+  const pruneRoom = Math.max(0, Math.floor((DAILY_BUDGET - estWriteRows) / COST_DEL) - displaced.length);
   if (pruneOn && feedOk) {
     const staleSet = new Set(stale);
     const room = Math.min(PRUNE_CAP, pruneRoom, Math.max(0, maxWrites - todo.length - toDelete.length));
@@ -260,24 +283,11 @@ export async function syncD1(rows, opts = {}) {
 
   /* تحديث القائمة: اللي دخل جديد يتضاف، واللي خرج من الخلاصة يتشال */
   let keepUpdated = 0;
-  let refilled = 0;
   /* في مود off القائمة متجمدة زي ما هي: مفيش مسح ومفيش إحلال، فمش بنلمسها. */
   if (!failed && !deletesOff) {
     for (const r of intake) keep.ids.add(String(r.id));
     for (const id of displaced) keep.ids.delete(String(id));
     for (const id of stale) keep.ids.delete(String(id));
-    /* تعبئة للهدف: كل لفة بتشيل اللي خرج من الخلاصة، ولو سيبناها كده بتدوب
-       لوحدها (نزلت من 30,000 لـ22,924 في ليلتين). فبنكمّلها من خلاصة النهارده
-       بنفس قواعد البناء، واللي مكانه فيها بيفضل زي ما هو. */
-    if (feedOk && keep.ids.size < TARGET_KEEP) {
-      const built = buildKeep(rows);
-      for (const id of built.ids) {
-        if (keep.ids.size >= TARGET_KEEP) break;
-        if (keep.ids.has(id)) continue;
-        keep.ids.add(id);
-        refilled++;
-      }
-    }
     if (intake.length || stale.length || displaced.length || refilled) {
       const stmts = await saveKeep(dq, keep.ids, Object.assign({}, keep.meta, { updated_at: new Date().toISOString() }));
       const res = await applyBatch(c, stmts);
@@ -292,10 +302,12 @@ export async function syncD1(rows, opts = {}) {
     mode,
     intake: intake.length,
     prune_candidates: pruneTargets.length,
-    est_rows_written: estWriteRows + pruneTargets.length * ROW_COST,
+    est_rows_written: estWriteRows + pruneTargets.length * COST_DEL,
     pruned,
     keep_saved: keepUpdated,
     refilled,
+    purge,
+    skipped_changed: purge ? upsertsChanged.length : 0,
     catalog: rows.length,
     new: upsertsNew.length,
     changed: upsertsChanged.length,
