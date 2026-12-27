@@ -260,12 +260,25 @@ export async function syncD1(rows, opts = {}) {
 
   /* تحديث القائمة: اللي دخل جديد يتضاف، واللي خرج من الخلاصة يتشال */
   let keepUpdated = 0;
+  let refilled = 0;
   /* في مود off القائمة متجمدة زي ما هي: مفيش مسح ومفيش إحلال، فمش بنلمسها. */
   if (!failed && !deletesOff) {
     for (const r of intake) keep.ids.add(String(r.id));
     for (const id of displaced) keep.ids.delete(String(id));
     for (const id of stale) keep.ids.delete(String(id));
-    if (intake.length || stale.length || displaced.length) {
+    /* تعبئة للهدف: كل لفة بتشيل اللي خرج من الخلاصة، ولو سيبناها كده بتدوب
+       لوحدها (نزلت من 30,000 لـ22,924 في ليلتين). فبنكمّلها من خلاصة النهارده
+       بنفس قواعد البناء، واللي مكانه فيها بيفضل زي ما هو. */
+    if (feedOk && keep.ids.size < TARGET_KEEP) {
+      const built = buildKeep(rows);
+      for (const id of built.ids) {
+        if (keep.ids.size >= TARGET_KEEP) break;
+        if (keep.ids.has(id)) continue;
+        keep.ids.add(id);
+        refilled++;
+      }
+    }
+    if (intake.length || stale.length || displaced.length || refilled) {
       const stmts = await saveKeep(dq, keep.ids, Object.assign({}, keep.meta, { updated_at: new Date().toISOString() }));
       const res = await applyBatch(c, stmts);
       keepUpdated = res.ok ? 1 : 0;
@@ -282,6 +295,7 @@ export async function syncD1(rows, opts = {}) {
     est_rows_written: estWriteRows + pruneTargets.length * ROW_COST,
     pruned,
     keep_saved: keepUpdated,
+    refilled,
     catalog: rows.length,
     new: upsertsNew.length,
     changed: upsertsChanged.length,
