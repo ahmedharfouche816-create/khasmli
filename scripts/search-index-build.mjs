@@ -136,6 +136,7 @@ export function buildShards(rows, stamp) {
   };
   for (const pf of prefixes) {
     const g = groups.get(pf);
+    groups.delete(pf);
     const keys = Array.from(g.keys()).sort();
     const lines = keys.map((k) => k + '\t' + g.get(k).join(','));
     let groupSize = 0;
@@ -224,9 +225,18 @@ async function main() {
   const { shards, meta } = buildShards(rows, stamp);
   console.log('shards', shards.size, 'bytes', meta.bytes, 'largest', Math.max(...Array.from(shards.values(), (v) => v.length)));
   if (dry) return;
-  for (const [k, v] of shards) await kvPut('sidx:' + k, v);
+  /* الرفع بمجموعة صغيرة متوازية: 605 مفاتيح واحد واحد بتاخد دقيقتين ونص،
+     والمهل الزمنية للتنفيذ أقصر من كده. 6 في المرة = حوالي 30 ثانية. */
+  let n = 0;
+  const entries = Array.from(shards.entries());
+  for (let i = 0; i < entries.length; i += 6) {
+    const chunk = entries.slice(i, i + 6);
+    await Promise.all(chunk.map(([k, v]) => kvPut('sidx:' + k, v)));
+    for (const [k] of chunk) shards.delete(k);
+    n += chunk.length;
+  }
   await kvPut('sidx:meta', JSON.stringify(meta));
-  console.log('uploaded', shards.size + 1, 'keys, stamp', meta.stamp);
+  console.log('uploaded', n + 1, 'keys, stamp', meta.stamp);
 }
 
 if (process.argv[1] && /search-index-build\.mjs$/.test(process.argv[1])) {
