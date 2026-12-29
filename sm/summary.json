@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-27T00:59:39.944Z",
+  "generated_at": "2026-12-29T07:26:38.111Z",
   "source": "meta.keep_*",
-  "keep_ids": 22924,
-  "catalogue": 110380,
+  "keep_ids": 30000,
+  "catalogue": 88419,
   "sitemap_chunks": 1,
   "index_pages": 24,
-  "index_products": 22282,
+  "index_products": 22176,
   "per_page": 960,
   "shards": 1000,
-  "shard_products": 110380,
-  "kv_blocks": 470,
-  "kv_bytes": 174743164
+  "shard_products": 88419,
+  "kv_blocks": 380,
+  "kv_bytes": 140359898
 }
