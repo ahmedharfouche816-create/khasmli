@@ -34,20 +34,10 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  /* الأسعار مخزّنة بالدولار زي ما بتيجي من الخلاصة، وبتتحوّل للجنيه وقت العرض
-     بسعر الصرف اللي السينك بيقيسه من Admitad نفسه ويكتبه في data/index.json. */
-  var FALLBACK_RATE = 53.48;
-  function rate() {
-    var r = state.index && Number(state.index.rate);
-    return r > 1 ? r : FALLBACK_RATE;
-  }
-  function egpText(e) {
-    return (e >= 100 ? Math.round(e) : e.toFixed(2)) + ' ج.م';
-  }
   function money(n) {
     var v = Number(n);
     if (!isFinite(v)) return '';
-    return egpText(v * rate());
+    return '$' + (v >= 100 ? Math.round(v) : v.toFixed(2));
   }
   function arCount(n, one, two, few, many) {
     if (n === 1) return one;
@@ -658,11 +648,11 @@
   }
 
   function priceMatch(it) {
-    var p = Number(it.p) * rate();          /* السعر بالجنيه */
-    if (state.fPrice === '0-5') return p < 300;
-    if (state.fPrice === '5-10') return p >= 300 && p < 600;
-    if (state.fPrice === '10-20') return p >= 600 && p < 1200;
-    if (state.fPrice === '20+') return p >= 1200;
+    var p = Number(it.p);
+    if (state.fPrice === '0-5') return p < 5;
+    if (state.fPrice === '5-10') return p >= 5 && p < 10;
+    if (state.fPrice === '10-20') return p >= 10 && p < 20;
+    if (state.fPrice === '20+') return p >= 20;
     return true;
   }
   function discMatch(it) {
@@ -1655,7 +1645,7 @@
       (state.index.types || []).forEach(function (t) { if (String(t.y) === String(state.fType)) ty = t; });
       if (ty) bits.push(ty.name);
     }
-    if (state.fPrice) bits.push({ '0-5': 'أقل من 300 ج.م', '5-10': '300 إلى 600 ج.م', '10-20': '600 إلى 1,200 ج.م', '20+': 'أكثر من 1,200 ج.م' }[state.fPrice] || '');
+    if (state.fPrice) bits.push({ '0-5': 'أقل من $5', '5-10': '$5 إلى $10', '10-20': '$10 إلى $20', '20+': 'أكثر من $20' }[state.fPrice] || '');
     if (state.fDisc) bits.push('خصم ' + state.fDisc + '% وأكثر');
     return bits.filter(Boolean).join(' · ') || 'كل المنتجات';
   }

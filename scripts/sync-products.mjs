@@ -244,7 +244,7 @@ function slim(it) {
   return { t: it.t, p: it.p, o: it.o, i: it.i, u: it.u, y: it.y };
 }
 
-function writeSiteData({ categories, typeNames, updated, outDir = 'data', currency = 'EGP' }) {
+function writeSiteData({ categories, typeNames, updated, outDir = 'data', currency = 'USD' }) {
   mkdirSync(outDir, { recursive: true });
   const written = new Set();
 
@@ -371,62 +371,6 @@ function offer(slug, item) {
   if (list.length > CAP_PER_FAMILY) list.length = CAP_PER_FAMILY;
 }
 
-/* سعر الصرف اللي Admitad بيحوّل بيه: بنجيب نفس الخلاصة بالدولار وبالجنيه وبنقارن
-   أسعار نفس المنتجات. مفيش جدول أسعار محلي بنحافظ عليه — الرقم بيتقاس كل لفة. */
-let RATE_INFO = null;
-function fetchHead(url, maxBytes) {
-  return new Promise((resolve) => {
-    const lib = url.startsWith('https:') ? https : http;
-    const chunks = [];
-    let size = 0;
-    let done = false;
-    const finish = () => { if (done) return; done = true; resolve(Buffer.concat(chunks).toString('utf8')); };
-    try {
-      const req = lib.get(url, { headers: { 'User-Agent': 'khasmli-bot/1.0', 'Accept-Encoding': 'identity' }, timeout: 60000 }, res => {
-        if (res.statusCode !== 200) { res.resume(); return finish(); }
-        res.on('data', c => {
-          chunks.push(c); size += c.length;
-          if (size >= maxBytes) { try { req.destroy(); } catch (e) {} finish(); }
-        });
-        res.on('end', finish);
-        res.on('error', finish);
-      });
-      req.on('error', finish);
-      req.on('timeout', () => { try { req.destroy(); } catch (e) {} finish(); });
-    } catch (e) { finish(); }
-  });
-}
-function priceMapOf(text) {
-  const map = new Map();
-  const parser = makeParser(cols => {
-    if (!cols || cols.length < 9) return;
-    const id = String(cols[0] || '').trim();
-    const p = Number(String(cols[8] || '').trim());
-    if (/^\d{6,}$/.test(id) && Number.isFinite(p) && p > 0 && !map.has(id)) map.set(id, p);
-  });
-  parser.push(Buffer.from(text, 'utf8'));
-  parser.end();
-  return map;
-}
-async function measureRate(feedUrl) {
-  try {
-    const usdUrl = feedUrl.replace(/currency=[A-Za-z]+/, 'currency=USD');
-    const egpUrl = feedUrl.replace(/currency=[A-Za-z]+/, 'currency=EGP');
-    if (usdUrl === egpUrl) return null;
-    const both = await Promise.all([fetchHead(usdUrl, 400000), fetchHead(egpUrl, 400000)]);
-    const um = priceMapOf(both[0]), em = priceMapOf(both[1]);
-    const ratios = [];
-    um.forEach((up, id) => {
-      const ep = em.get(id);
-      if (ep && up > 0) ratios.push(ep / up);
-    });
-    if (ratios.length < 20) return null;
-    ratios.sort((a, b) => a - b);
-    const med = ratios[Math.floor(ratios.length / 2)];
-    return { rate: Math.round(med * 100) / 100, at: new Date().toISOString(), samples: ratios.length };
-  } catch (e) { return null; }
-}
-
 function rowToItem(cols) {
   // id;name;url;category;currencyId;param;picture;oldprice;price
   const id = (cols[0] || '').trim();
@@ -548,10 +492,6 @@ async function main() {
     total += rows;
   }
 
-  if (feeds.length) {
-    RATE_INFO = await measureRate(feeds[0]);
-    console.log('  سعر الصرف: ' + (RATE_INFO ? RATE_INFO.rate + ' ج.م للدولار (' + RATE_INFO.samples + ' عينة)' : 'ما اتقاسش — هنستخدم آخر رقم محفوظ'));
-  }
   await writeOutput(diag);
 
   /* بوابة التقرير: اللفة تبقى خضرا بس لو تقريرها النهارده اتكتب فعلًا.
@@ -748,13 +688,6 @@ async function writeOutput(diag) {
   }
 
   const index = JSON.parse(readFileSync('data/index.json', 'utf8'));
-  /* سعر الصرف: من القياس، وإلا آخر رقم محفوظ من اللفة اللي قبلها */
-  if (RATE_INFO && RATE_INFO.rate > 1) {
-    index.currency = 'EGP';
-    index.rate = RATE_INFO.rate;
-    index.rate_at = RATE_INFO.at;
-    index.rate_source = 'admitad';
-  }
   index.diag = diag || [];
   if (d1) index.d1 = d1;
   writeFileSync('data/index.json', JSON.stringify(index));

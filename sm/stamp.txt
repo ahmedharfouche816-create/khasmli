@@ -1,1 +1,1 @@
-force-egp-20270102
+force-usd-revert-20270102
