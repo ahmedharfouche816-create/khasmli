@@ -6,6 +6,28 @@ const UP = 'https://khasmli.ahmedharfouche816.workers.dev';
 const SITE = 'https://khasmli.pages.dev';
 const HDR = { 'content-type': 'text/html; charset=utf-8' };
 
+/* الأسعار في الشرائح بالدولار؛ بنحوّلها للجنيه بسعر الصرف اللي السينك بيقيسه من
+   Admitad ويكتبه في data/index.json. لو الملف مش متاح بنستخدم آخر رقم معروف. */
+const FALLBACK_RATE = 53.48;
+let RATE_CACHE = FALLBACK_RATE;
+let RATE_AT = 0;
+async function loadRate(env) {
+  if (Date.now() - RATE_AT < 600000) return;
+  RATE_AT = Date.now();
+  try {
+    if (!env || !env.ASSETS) return;
+    const r = await env.ASSETS.fetch(new Request(SITE + '/data/index.json'));
+    if (!r.ok) return;
+    const j = await r.json();
+    const v = Number(j && j.rate);
+    if (v > 1) RATE_CACHE = v;
+  } catch (e) {}
+}
+function egpText(n) {
+  const e = Number(n) * RATE_CACHE;
+  return (e >= 100 ? Math.round(e) : e.toFixed(2)) + ' ج.م';
+}
+
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function shell(title, head, body) {
@@ -30,7 +52,7 @@ function busy() {
 }
 
 function gone(alts) {
-  const cards = (alts || []).map((a) => '<li><a href="/p/' + encodeURIComponent(a.id) + '">' + esc(a.t) + '</a> — ' + Number(a.p || 0).toFixed(2) + ' $</li>').join('');
+  const cards = (alts || []).map((a) => '<li><a href="/p/' + encodeURIComponent(a.id) + '">' + esc(a.t) + '</a> — ' + egpText(a.p) + '</li>').join('');
   return page('المنتج مش متاح — خصملي', '<meta name="robots" content="noindex">',
     '<h1>المنتج ده مش متاح دلوقتي</h1><p>يمكن نفد أو اتشال من المتجر. جرّب بدايل قريبة:</p><ul>' +
     (cards || '<li><a href="/">كل المنتجات</a></li>') + '</ul>');
@@ -39,9 +61,9 @@ function gone(alts) {
 function renderProduct(id, row) {
   const p = Number(row.p || 0), o = Number(row.o || 0), d = Math.round(Number(row.d || 0));
   const U = SITE + '/p/' + encodeURIComponent(id);
-  const title = row.t + ' — ' + p.toFixed(2) + ' دولار | خصملي';
-  const desc = row.t + '، السعر ' + p.toFixed(2) + ' دولار' +
-    (o > p ? ' بدل ' + o.toFixed(2) + ' دولار' : '') + '. شوف السعر الحالي على علي إكسبريس.';
+  const title = row.t + ' — ' + egpText(p) + ' | خصملي';
+  const desc = row.t + '، السعر ' + egpText(p) +
+    (o > p ? ' بدل ' + egpText(o) : '') + '. شوف السعر الحالي على علي إكسبريس.';
   const head = '<meta name="description" content="' + esc(desc) + '">' +
     '<link rel="canonical" href="' + esc(U) + '">' +
     '<meta property="og:type" content="product"><meta property="og:title" content="' + esc(title) + '">' +
@@ -50,12 +72,12 @@ function renderProduct(id, row) {
     '<script type="application/ld+json">' + JSON.stringify({
       '@context': 'https://schema.org', '@type': 'Product', name: row.t,
       image: row.i ? [row.i] : undefined, category: row.c || undefined, url: U,
-      offers: { '@type': 'Offer', price: p.toFixed(2), priceCurrency: 'USD', url: U, availability: 'https://schema.org/InStock' }
+      offers: { '@type': 'Offer', price: (p * RATE_CACHE).toFixed(2), priceCurrency: 'EGP', url: U, availability: 'https://schema.org/InStock' }
     }).replace(/</g, '\\u003c') + '</script>';
   const body = '<h1>' + esc(row.t) + '</h1>' +
     '<p>' + esc(row.c || '') + (row.ty ? ' · ' + esc(row.ty) : '') + '</p>' +
     (row.i ? '<img src="' + esc(row.i) + '" alt="' + esc(row.t) + '" width="420" height="420" style="max-width:100%;height:auto;border-radius:16px">' : '') +
-    '<p><b>' + p.toFixed(2) + ' $</b>' + (o > p ? ' <s>' + o.toFixed(2) + ' $</s> <span>خصم ' + d + '%</span>' : '') + '</p>' +
+    '<p><b>' + egpText(p) + '</b>' + (o > p ? ' <s>' + egpText(o) + '</s> <span>خصم ' + d + '%</span>' : '') + '</p>' +
     '<p>السعر والخصم زي ما هما ظاهرين في صفحة المنتج على علي إكسبريس وقت آخر تحديث، وممكن يتغيروا. الشراء بيتم على علي إكسبريس.</p>' +
     '<p><a href="' + esc(row.u || '/') + '" rel="nofollow sponsored noopener">شوف السعر على علي إكسبريس</a></p>';
   return page(title, head, body);
@@ -120,6 +142,7 @@ export async function onRequestGet({ params, request, env }) {
     return res;
   };
 
+  await loadRate(env);
   let row = await fromShard(env, id);
   if (!row) row = await fromTopJson(env, id);
   if (row) return store(renderProduct(id, row));

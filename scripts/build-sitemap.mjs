@@ -35,6 +35,20 @@ async function q(sql, params) {
    data/index.json فيه بصمة updated بيكتبها السينك. لو نفس بصمة آخر بناء ناجح،
    مفيش داعي نقرا D1 خالص: الجوب بيخرج بـ0 صفوف. FORCE=1 بيتخطى البوابة. */
 const STAMP_FILE = 'sm/stamp.txt';
+
+/* سعر الصرف بيكتبه السينك في data/index.json كل لفة. الأسعار في D1 بالدولار،
+   والعرض بالجنيه — ونفس الرقم اللي Admitad بيطلعه لو طلبت الخلاصة بالجنيه. */
+const RATE = (function () {
+  try {
+    const j = JSON.parse(readFileSync('data/index.json', 'utf8'));
+    const r = Number(j.rate);
+    return r > 1 ? r : 53.48;
+  } catch (e) { return 53.48; }
+})();
+function egpText(n) {
+  const e = Number(n) * RATE;
+  return (e >= 100 ? Math.round(e) : e.toFixed(2)) + ' ج.م';
+}
 function catalogueStamp() {
   try {
     const j = JSON.parse(readFileSync('data/index.json', 'utf8'));
@@ -116,7 +130,7 @@ for (let n = 1; n <= pages; n++) {
     const t = String(r.title || '');
     return '<li><a href="/p/' + encodeURIComponent(id) + '">' +
       (r.img ? '<img src="' + esc(r.img) + '" alt="' + esc(t) + '" loading="lazy" width="150" height="150">' : '') +
-      '<span class="nm">' + esc(t) + '</span><span class="pr">' + Number(r.price || 0).toFixed(2) + ' $</span></a></li>';
+      '<span class="nm">' + esc(t) + '</span><span class="pr">' + egpText(r.price) + '</span></a></li>';
   }).join('');
   const prev = n > 1 ? pageUrl(n - 1) : '';
   const next = n < pages ? pageUrl(n + 1) : '';
@@ -136,7 +150,7 @@ for (let n = 1; n <= pages; n++) {
     '.allgrid .nm{display:block;font-size:13px;line-height:1.45;margin-top:6px}.allgrid .pr{display:block;font-size:13px;font-weight:700;margin-top:2px}' +
     '.pager{display:flex;gap:12px;justify-content:center;margin:24px 0;font-weight:700}</style></head><body>' +
     '<div style="max-width:1100px;margin:0 auto;padding:20px 16px 40px">' +
-    '<h1>كل المنتجات</h1><p>صفحة ' + n + ' من ' + pages + ' · ' + slice.length + ' منتج</p>' + pager +
+    '<h1>كل المنتجات</h1><p>صفحة ' + n + ' من ' + pages + ' · ' + slice.length + ' منتج</p>' +
     '<ul class="allgrid">' + cards + '</ul>' + pager + '<p><a href="/">الرئيسية</a></p></div></body></html>';
   writeFileSync(n === 1 ? 'all.html' : 'all-' + n + '.html', html);
 }
@@ -199,7 +213,7 @@ for (const c of cats) {
   }
 }
 const SEC_N = 300;
-const under5 = allRows.filter((r) => Number(r.price) > 0 && Number(r.price) < 5).sort((a, b) => Number(a.price) - Number(b.price)).slice(0, SEC_N);
+const under5 = allRows.filter((r) => Number(r.price) > 0 && Number(r.price) * RATE < 300).sort((a, b) => Number(a.price) - Number(b.price)).slice(0, SEC_N);
 const save = allRows.filter((r) => Number(r.old) > Number(r.price)).sort((a, b) => (Number(b.old) - Number(b.price)) - (Number(a.old) - Number(a.price))).slice(0, SEC_N);
 blocks.push(['blk:sec:deals', byDisc.slice(0, SEC_N).map(rowOf)]);
 blocks.push(['blk:sec:under5', under5.map(rowOf)]);
