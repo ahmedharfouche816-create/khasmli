@@ -1,0 +1,38 @@
+name: نشر الكتالوج كله
+on:
+  push:
+    paths:
+      - '.github/workflows/push-full.yml'
+permissions:
+  contents: write
+concurrency:
+  group: push-full
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: تطبيق
+        run: python3 push-full.py
+      - name: فحص
+        run: node --check scripts/build-sitemap.mjs
+      - name: حفظ
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "nothing to commit"; exit 0; fi
+          git config user.name "khasmli-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git rm -q push-full.py
+          git add -A
+          git commit -m "نشر الكتالوج كله في /all وخرائط الموقع من جدول المنتجات"
+          for i in 1 2 3 4; do
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort || true; sleep 5; continue; }
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            sleep 5
+          done
+          exit 1
