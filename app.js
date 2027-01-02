@@ -1292,10 +1292,22 @@
       /* مفيش نت: منستناش طلبات هتفشل، بنروح على المحفوظ على طول */
       if (isOffline()) return railFallback(r).then(function (items) { fillRail(r, items, i === 0); });
       if (r.src) {
-        return loadJSON(r.src).then(function (d) {
+        /* عروض اليوم: ملف featured.json كله أعلى الخصومات (85-90%)، فالخلط لوحده مش كفاية.
+           بنسحب كمان صفحتين مرتّبين بالسعر — فيهم خصومات من 30% لـ85% — وبنخلط الكل. */
+        var extra = (r.id === 'deals')
+          ? [grab('/browse?sort=price&page=1').catch(function () { return []; }),
+             grab('/browse?sort=price&page=2').catch(function () { return []; })]
+          : [];
+        return Promise.all([loadJSON(r.src), Promise.all(extra)]).then(function (res) {
+          var d = res[0] || {}, lists = res[1] || [];
           var list = (d.items || []).filter(passesQualityGuards);
           if (r.keep) list = list.filter(r.keep);
-          list = (r.id === 'deals') ? spreadDeals(list, RAIL_N) : list.slice(0, RAIL_N);
+          if (r.id === 'deals') {
+            lists.forEach(function (l) { list = list.concat(l); });
+            list = spreadDeals(list, RAIL_N);
+          } else {
+            list = list.slice(0, RAIL_N);
+          }
           if (!list.length) throw new Error('empty');
           fillRail(r, list, i === 0);
         }).catch(function () {
