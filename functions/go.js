@@ -1,6 +1,8 @@
-// /go?p=<id> — تحويل قصير للينك الأفليت الحقيقي.
+// /go?p=<id> — تحويل قصير للينك الأفليت الحقيقي، ومعاه تلميح بلد الزائر.
 // الهدف: كارت /all يفضل خفيف (href قصير) بدل ما نحط لينك الأفليت الطويل (1,200 حرف) في كل كارت.
 // المصدر: شرائح pdata (اللي فيها u)، ولو المنتج مش هناك بنسأل الوركر، ولو الاتنين فشلوا بنروح لصفحة المنتج.
+// البلد: Cloudflare بيقولنا بلد الزائر في CF-IPCountry، وبنحطها _randl_shipto على صفحة المنتج
+// عشان علي إكسبريس يسأله «الشحن إلى بلدك؟» — تلميح، مش تحويل. لو البلد XX أو مش معروف مبنضيفش حاجة.
 const SITE = 'https://khasmli.pages.dev';
 const UP = 'https://khasmli.ahmedharfouche816.workers.dev';
 
@@ -11,10 +13,33 @@ function redirect(location) {
   });
 }
 
+/* اللينك متداخل مرتين: rzekl/?ulp=<deep_link?dl_target_url=<صفحة المنتج>>.
+   بنفك الطبقتين، بنضيف البلد على صفحة المنتج، وبنرجّع التشفير زي ما كان. */
+export function withShipTo(deeplink, cc) {
+  if (!cc || !/^[A-Z]{2}$/.test(cc) || cc === 'XX') return deeplink;
+  try {
+    const outer = new URL(deeplink);
+    const ulp = outer.searchParams.get('ulp');
+    if (!ulp) return deeplink;
+    const deep = new URL(ulp);
+    const target = deep.searchParams.get('dl_target_url');
+    if (!target) return deeplink;
+    const item = new URL(target);
+    item.searchParams.set('_randl_shipto', cc);
+    deep.searchParams.set('dl_target_url', item.toString());
+    outer.searchParams.set('ulp', deep.toString());
+    return outer.toString();
+  } catch (e) {
+    return deeplink;
+  }
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const id = String(url.searchParams.get('p') || '').replace(/[^0-9]/g, '');
   if (!id) return redirect(SITE + '/');
+
+  const cc = String(request.headers.get('CF-IPCountry') || '').toUpperCase();
 
   const key = id.slice(-3).padStart(3, '0');
   try {
@@ -23,7 +48,7 @@ export async function onRequestGet({ request, env }) {
       if (r.ok) {
         const all = await r.json();
         const row = all && all[id];
-        if (row && row.u) return redirect(row.u);
+        if (row && row.u) return redirect(withShipTo(row.u, cc));
       }
     }
   } catch (e) {}
@@ -32,7 +57,7 @@ export async function onRequestGet({ request, env }) {
     const res = await fetch(UP + '/product?id=' + id, { cf: { cacheEverything: true, cacheTtl: 600 } });
     if (res.ok) {
       const j = await res.json();
-      if (j && j.u) return redirect(j.u);
+      if (j && j.u) return redirect(withShipTo(j.u, cc));
     }
   } catch (e) {}
 

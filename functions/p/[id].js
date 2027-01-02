@@ -56,7 +56,7 @@ function renderProduct(id, row) {
     '<p>' + esc(row.c || '') + (row.ty ? ' · ' + esc(row.ty) : '') + '</p>' +
     (row.i ? '<img src="' + esc(row.i) + '" alt="' + esc(row.t) + '" width="420" height="420" style="max-width:100%;height:auto;border-radius:16px">' : '') +
     '<p><b>' + p.toFixed(2) + ' $</b>' + (o > p ? ' <s>' + o.toFixed(2) + ' $</s> <span>خصم ' + d + '%</span>' : '') + '</p>' +
-    '<p>السعر والخصم زي ما هما ظاهرين في صفحة المنتج على علي إكسبريس وقت آخر تحديث، وممكن يتغيروا. الشراء بيتم على علي إكسبريس.</p>' +
+    '<p>السعر والخصم زي ما هما ظاهرين في صفحة المنتج على علي إكسبريس وقت آخر تحديث، وممكن يتغيروا. الشراء والشحن والعملة بيتحددوا على علي إكسبريس حسب بلدك.</p>' +
     '<p><a href="' + esc(row.u || '/') + '" rel="nofollow sponsored noopener">شوف السعر على علي إكسبريس</a></p>';
   return page(title, head, body);
 }
