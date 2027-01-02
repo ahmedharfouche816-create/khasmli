@@ -1,0 +1,40 @@
+name: تلميح بلد الزائر
+on:
+  push:
+    paths:
+      - '.github/workflows/push-geo.yml'
+permissions:
+  contents: write
+concurrency:
+  group: push-geo
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: تطبيق
+        run: python3 push-geo.py
+      - name: فحص
+        run: |
+          node --check functions/go.js
+          node --check 'functions/p/[id].js'
+      - name: حفظ
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "nothing to commit"; exit 0; fi
+          git config user.name "khasmli-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git rm -q push-geo.py
+          git add -A
+          git commit -m "تلميح بلد الزائر في /go وسطر الشحن في صفحة المنتج"
+          for i in 1 2 3 4; do
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort || true; sleep 5; continue; }
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            sleep 5
+          done
+          exit 1
