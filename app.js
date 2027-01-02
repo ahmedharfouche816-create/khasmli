@@ -1229,6 +1229,40 @@
     });
   }
 
+  /* عروض اليوم: بنخلط الشرائح (90+، 70-89، 50-69...) وبنمنع نفس القسم مرتين ورا بعض،
+     عشان أول شاشة تبقى متنوعة بدل حيطة كروت كلها -90%. الأرقام نفسها ما بتتغيرش. */
+  function spreadDeals(list, n) {
+    var bands = [[90, 999], [70, 89], [50, 69], [30, 49], [10, 29], [0, 9]];
+    var pools = bands.map(function (b) {
+      return list.filter(function (it) {
+        var d = Math.round(discountPercent(it));
+        return d >= b[0] && d <= b[1];
+      });
+    });
+    var out = [], seen = {}, lastCat = '', guard = 0;
+    while (out.length < n && guard < 400) {
+      guard++;
+      var moved = false;
+      for (var i = 0; i < pools.length && out.length < n; i++) {
+        var pool = pools[i], pick = -1;
+        for (var j = 0; j < pool.length; j++) {
+          var it = pool[j];
+          if (seen[it.t]) continue;
+          if (((it.c || it.cat) || '') !== lastCat) { pick = j; break; }
+          if (pick < 0) pick = j;
+        }
+        if (pick < 0) continue;
+        var item = pool.splice(pick, 1)[0];
+        seen[item.t] = 1;
+        lastCat = (item.c || item.cat) || '';
+        out.push(item);
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    return out;
+  }
+
   function renderRails() {
     var box = document.getElementById('rails');
     if (!box) return Promise.resolve();
@@ -1240,7 +1274,7 @@
     box.innerHTML = html;
 
     var instant = loadJSON('data/top.json').then(function (d) {
-      var items = (d.items || []).filter(passesQualityGuards).slice(0, RAIL_N);
+      var items = spreadDeals((d.items || []).filter(passesQualityGuards), RAIL_N);
       if (items.length) fillRail(RAILS[0], items, true);
       return items.length > 0;
     }).catch(function () { return false; });
@@ -1261,7 +1295,7 @@
         return loadJSON(r.src).then(function (d) {
           var list = (d.items || []).filter(passesQualityGuards);
           if (r.keep) list = list.filter(r.keep);
-          list = list.slice(0, RAIL_N);
+          list = (r.id === 'deals') ? spreadDeals(list, RAIL_N) : list.slice(0, RAIL_N);
           if (!list.length) throw new Error('empty');
           fillRail(r, list, i === 0);
         }).catch(function () {

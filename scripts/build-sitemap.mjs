@@ -114,9 +114,18 @@ for (let n = 1; n <= pages; n++) {
   const cards = slice.map((id) => {
     const r = products.get(id);
     const t = String(r.title || '');
-    return '<li><a href="/p/' + encodeURIComponent(id) + '">' +
+    const price = Number(r.price || 0);
+    const old = Number(r.old || 0);
+    const d = Math.round(Number(r.disc || 0));
+    const badge = d >= 5 ? '<span class="ag-b">-' + d + '%</span>' : '';
+    const oldHtml = old > price ? '<s class="ag-o">' + old.toFixed(2) + ' $</s>' : '';
+    const href = '/p/' + encodeURIComponent(id);
+    return '<li><a class="ag-m" href="' + href + '">' +
       (r.img ? '<img src="' + esc(r.img) + '" alt="' + esc(t) + '" loading="lazy" width="150" height="150">' : '') +
-      '<span class="nm">' + esc(t) + '</span><span class="pr">' + Number(r.price || 0).toFixed(2) + ' $</span></a></li>';
+      badge + '</a>' +
+      '<a class="nm" href="' + href + '">' + esc(t) + '</a>' +
+      '<span class="ag-p"><b>' + price.toFixed(2) + ' $</b>' + oldHtml + '</span>' +
+      '<a class="ag-c" href="/go?p=' + encodeURIComponent(id) + '" rel="nofollow sponsored">عرض المنتج</a></li>';
   }).join('');
   const prev = n > 1 ? pageUrl(n - 1) : '';
   const next = n < pages ? pageUrl(n + 1) : '';
@@ -132,8 +141,14 @@ for (let n = 1; n <= pages; n++) {
     '<title>كل المنتجات — صفحة ' + n + ' | خصملي</title>' + head +
     '<link rel="stylesheet" href="/style.css">' +
     '<style>.allgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;list-style:none;padding:0;margin:18px 0}' +
-    '.allgrid li a{display:block;text-decoration:none;color:inherit}.allgrid img{width:100%;height:auto;border-radius:12px;display:block;background:#f2f2f2}' +
-    '.allgrid .nm{display:block;font-size:13px;line-height:1.45;margin-top:6px}.allgrid .pr{display:block;font-size:13px;font-weight:700;margin-top:2px}' +
+    '.allgrid li{display:flex;flex-direction:column}.allgrid a{text-decoration:none;color:inherit}' +
+    '.allgrid img{width:100%;height:auto;border-radius:12px;display:block;background:#f2f2f2}' +
+    '.allgrid .ag-m{position:relative;display:block}' +
+    '.allgrid .ag-b{position:absolute;top:8px;left:8px;background:#e8590c;color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:999px}' +
+    '.allgrid .nm{display:block;font-size:13px;line-height:1.45;margin-top:6px}' +
+    '.allgrid .ag-p{display:block;font-size:13px;margin-top:2px}.allgrid .ag-p b{font-weight:700}' +
+    '.allgrid .ag-o{color:#8a8a8a;font-weight:400;font-size:12px;margin-inline-start:6px}' +
+    '.allgrid .ag-c{display:block;margin-top:8px;text-align:center;background:#0f766e;color:#fff;border-radius:10px;padding:7px 6px;font-size:12.5px;font-weight:700}' +
     '.pager{display:flex;gap:12px;justify-content:center;margin:24px 0;font-weight:700}</style></head><body>' +
     '<div style="max-width:1100px;margin:0 auto;padding:20px 16px 40px">' +
     '<h1>كل المنتجات</h1><p>صفحة ' + n + ' من ' + pages + ' · ' + slice.length + ' منتج</p>' +
