@@ -184,6 +184,14 @@ export async function syncD1(rows, opts = {}) {
     }
   }
 
+  /* القائمة فيها ids لمنتجات مش موجودة في products ولا في الخلاصة: اتضافت في
+     تعبئة وخرجت من الخلاصة قبل ما تتسجل، فبتاخد مكان في الـ30,000 ومش بتتسجل
+     أبداً (المسح اليومي بيشيل اللي موجود في D1 بس). بنشيلها هنا. */
+  let droppedDead = 0;
+  for (const id of Array.from(keep.ids)) {
+    if (!existing.has(id) && !seen.has(id)) { keep.ids.delete(id); droppedDead++; }
+  }
+
   const upsertsNew = [], upsertsChanged = [], intake = [], displaced = [];
   for (const r of rows) {
     if (!r || !r.id) continue;
@@ -214,11 +222,18 @@ export async function syncD1(rows, opts = {}) {
   let refilled = 0;
   if (feedOk && keep.ids.size < TARGET_KEEP) {
     const built = buildKeep(rows);
-    for (const id of built.ids) {
-      if (keep.ids.size >= TARGET_KEEP) break;
-      if (keep.ids.has(id)) continue;
-      keep.ids.add(id);
-      refilled++;
+    /* الأولوية لمنتجاته موجودة فعلاً في D1، وبعدها للي في الخلاصة وهيتسجل
+       في اللفة الجاية. */
+    for (const pass of [1, 2]) {
+      for (const id of built.ids) {
+        if (keep.ids.size >= TARGET_KEEP) break;
+        if (keep.ids.has(id)) continue;
+        const live = existing.has(id);
+        if (pass === 1 && !live) continue;
+        if (pass === 2 && live) continue;
+        keep.ids.add(id);
+        refilled++;
+      }
     }
   }
 
@@ -293,11 +308,16 @@ export async function syncD1(rows, opts = {}) {
        المحمّل بيعتبرها تالفة ويبنيها من الصفر. */
     if (feedOk && keep.ids.size < TARGET_KEEP) {
       const built2 = buildKeep(rows);
-      for (const id of built2.ids) {
-        if (keep.ids.size >= TARGET_KEEP) break;
-        if (keep.ids.has(id)) continue;
-        keep.ids.add(id);
-        refilled++;
+      for (const pass of [1, 2]) {
+        for (const id of built2.ids) {
+          if (keep.ids.size >= TARGET_KEEP) break;
+          if (keep.ids.has(id)) continue;
+          const live = existing.has(id);
+          if (pass === 1 && !live) continue;
+          if (pass === 2 && live) continue;
+          keep.ids.add(id);
+          refilled++;
+        }
       }
     }
     if (intake.length || stale.length || displaced.length || refilled) {
@@ -318,6 +338,7 @@ export async function syncD1(rows, opts = {}) {
     pruned,
     keep_saved: keepUpdated,
     refilled,
+    dropped_dead: droppedDead,
     purge,
     skipped_changed: purge ? upsertsChanged.length : 0,
     catalog: rows.length,
