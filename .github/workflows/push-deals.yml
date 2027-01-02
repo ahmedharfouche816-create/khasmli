@@ -1,0 +1,41 @@
+name: كروت /all وتنويع عروض اليوم
+on:
+  push:
+    paths:
+      - '.github/workflows/push-deals.yml'
+permissions:
+  contents: write
+concurrency:
+  group: push-deals
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: تطبيق التعديلات
+        run: python3 push-deals.py
+      - name: فحص الصياغة
+        run: |
+          node --check app.js
+          node --check scripts/build-sitemap.mjs
+          node --check functions/go.js
+      - name: حفظ
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "nothing to commit"; exit 0; fi
+          git config user.name "khasmli-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git rm -q push-deals.py
+          git add -A
+          git commit -m "كروت /all بخصم وسعر قديم وزرار، وتنويع عروض اليوم، وتحويل قصير /go"
+          for i in 1 2 3 4; do
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort || true; sleep 5; continue; }
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            sleep 5
+          done
+          exit 1
